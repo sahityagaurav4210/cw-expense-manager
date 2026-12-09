@@ -47,22 +47,52 @@ export class PdfReportService {
     return '/logo.png';
   }
 
+  private static async resolvePeriodMetrics(
+    userId: number,
+    monthKey?: string,
+    budgetId?: string,
+  ) {
+    const targetMonth = monthKey || dayjs().format('YYYY-MM');
+    const metrics = budgetId
+      ? await DashboardService.getDashboardMetrics(userId, { budgetId })
+      : await DashboardService.getDashboardMetrics(userId, {
+          monthYear: targetMonth,
+          budgetId: 'month',
+        });
+
+    const rangeFrom = metrics.budgetDateRange?.from || `${targetMonth}-01`;
+    const rangeTo = metrics.budgetDateRange?.to || dayjs(`${targetMonth}-01`).endOf('month').format('YYYY-MM-DD');
+    const startDateStr = dayjs(rangeFrom).format('DD MMM YYYY');
+    const endDateStr = dayjs(rangeTo).format('DD MMM YYYY');
+    const monthName = budgetId
+      ? `${dayjs(rangeFrom).format('DD-MM-YYYY')} to ${dayjs(rangeTo).format('DD-MM-YYYY')}`
+      : dayjs(`${targetMonth}-01`).format('MMMM YYYY');
+    const periodSlug = budgetId ? `${rangeFrom}_to_${rangeTo}` : targetMonth;
+    const daysInPeriod =
+      metrics.budgetDateRange?.daysInPeriod || dayjs(rangeTo).diff(dayjs(rangeFrom), 'day') + 1;
+
+    return {
+      metrics,
+      targetMonth,
+      monthName,
+      startDateStr,
+      endDateStr,
+      periodSlug,
+      daysInPeriod,
+    };
+  }
+
   /**
    * Loads the HTML template at runtime as a stream and injects all dynamic report data
    */
-  public static async generateRenderedHtml(userId: number, monthKey?: string): Promise<{ html: string; filename: string }> {
-    const targetMonth = monthKey || dayjs().format('YYYY-MM');
-    const targetDate = dayjs(`${targetMonth}-01`);
-    const monthName = targetDate.format('MMMM YYYY');
-    const startDateStr = `01 ${targetDate.format('MMM YYYY')}`;
-    const endDateStr = `${targetDate.endOf('month').format('DD MMM YYYY')}`;
+  public static async generateRenderedHtml(
+    userId: number,
+    monthKey?: string,
+    budgetId?: string,
+  ): Promise<{ html: string; filename: string }> {
+    const { metrics, targetMonth, monthName, startDateStr, endDateStr, periodSlug, daysInPeriod } =
+      await this.resolvePeriodMetrics(userId, monthKey, budgetId);
     const generatedAt = dayjs().format('DD-MMM-YYYY HH:mm:ss [IST]');
-
-    // Fetch complete metrics & ledgers from DashboardService in month mode
-    const metrics = await DashboardService.getDashboardMetrics(userId, {
-      monthYear: targetMonth,
-      budgetId: 'month',
-    });
 
     let templatePath = path.join(process.cwd(), 'assets', 'reports', 'monthlyFinancialStatement.html');
     if (!templatePath) {
@@ -94,15 +124,15 @@ export class PdfReportService {
       (monthlyIncome > 0 ? parseFloat(((totalExpense / monthlyIncome) * 100).toFixed(1)) : 0);
     const savingsRate =
       metrics.analytics?.savingsRate ?? (monthlyIncome > 0 ? parseFloat(((moneyLeft / monthlyIncome) * 100).toFixed(1)) : 0);
-    const dailyAverage = metrics.analytics?.dailyAverageExpense ?? (totalExpense / targetDate.daysInMonth()).toFixed(2);
-    const daysInMonth = targetDate.daysInMonth();
+    const dailyAverage = metrics.analytics?.dailyAverageExpense ?? (totalExpense / daysInPeriod).toFixed(2);
+    const daysInMonth = daysInPeriod;
 
     const totalLent = debtsSummary.totalLent || 0;
     const totalBorrowed = debtsSummary.totalBorrowed || 0;
     const pendingReceivables = debtsSummary.totalPendingReceivable || 0;
     const pendingPayables = debtsSummary.totalPendingPayable || 0;
 
-    const docRefNumber = `CW-STMT-${targetMonth.replace('-', '')}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const docRefNumber = `CW-STMT-${periodSlug.replace(/-/g, '')}-${Math.floor(100000 + Math.random() * 900000)}`;
 
     // Build Inflows Table Rows
     const inflowsRows =
@@ -558,16 +588,17 @@ export class PdfReportService {
   public static async generatePdfBuffer(
     userId: number,
     monthKey?: string,
+    budgetId?: string,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const targetMonth = monthKey || dayjs().format('YYYY-MM');
-    const { html, filename } = await this.generateRenderedHtml(userId, targetMonth);
+    const { html, filename } = await this.generateRenderedHtml(userId, targetMonth, budgetId);
     const browserExe = this.findBrowserExecutable();
 
     // 1. Attempt Puppeteer generation
     try {
       const puppeteerPdf = await this.generateWithPuppeteer(html, browserExe);
       if (puppeteerPdf && puppeteerPdf.length > 0) {
-        logger.info(`Statement PDF generated successfully using Puppeteer for user ${userId} (${targetMonth})`);
+        logger.info(`Statement PDF generated successfully using Puppeteer for user ${userId} (${budgetId || targetMonth})`);
         return {
           buffer: puppeteerPdf,
           mimeType: 'application/pdf',
@@ -596,11 +627,8 @@ export class PdfReportService {
     }
 
     // 3. Guaranteed Fallback: Standard PDF 1.4 binary buffer
-    logger.warn(`Rendering statement fallback standard PDF binary for user ${userId} (${targetMonth})`);
-    const metrics = await DashboardService.getDashboardMetrics(userId, {
-      monthYear: targetMonth,
-      budgetId: 'month',
-    });
+    logger.warn(`Rendering statement fallback standard PDF binary for user ${userId} (${budgetId || targetMonth})`);
+    const { metrics } = await this.resolvePeriodMetrics(userId, targetMonth, budgetId);
     const fallbackPdf = this.generateStandardPdfBuffer(metrics, targetMonth);
 
     return {
@@ -642,18 +670,11 @@ export class PdfReportService {
   public static async generatePaymentModesRenderedHtml(
     userId: number,
     monthKey?: string,
+    budgetId?: string,
   ): Promise<{ html: string; filename: string }> {
-    const targetMonth = monthKey || dayjs().format('YYYY-MM');
-    const targetDate = dayjs(`${targetMonth}-01`);
-    const monthName = targetDate.format('MMMM YYYY');
-    const startDateStr = `01 ${targetDate.format('MMM YYYY')}`;
-    const endDateStr = `${targetDate.endOf('month').format('DD MMM YYYY')}`;
+    const { metrics, monthName, startDateStr, endDateStr, periodSlug } =
+      await this.resolvePeriodMetrics(userId, monthKey, budgetId);
     const generatedAt = dayjs().format('DD-MMM-YYYY HH:mm:ss [IST]');
-
-    const metrics = await DashboardService.getDashboardMetrics(userId, {
-      monthYear: targetMonth,
-      budgetId: 'month',
-    });
     const templatePath = path.join(process.cwd(), 'assets', 'reports', 'paymentModesReport.html');
     const templateContent = await this.readTemplateStream(templatePath);
     const logoUrl = this.getLogoDataUrl();
@@ -680,7 +701,7 @@ export class PdfReportService {
         ? (totalSpent / totalTxns).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : '0.00';
 
-    const docRefNumber = `CW-PAY-${targetMonth.replace('-', '')}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const docRefNumber = `CW-PAY-${periodSlug.replace(/-/g, '')}-${Math.floor(100000 + Math.random() * 900000)}`;
 
     // Build Payment Mode Rows
     const paymentModeRows =
@@ -694,16 +715,11 @@ export class PdfReportService {
             <td class="num">${b.count} Txns</td>
             <td class="num" style="font-weight: 700; color: #002060;">₹${(b.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
             <td class="num" style="font-weight: 700;">${b.percentage}%</td>
-            <td>
-              <div class="bar-container">
-                <div class="bar-fill" style="width: ${Math.min(100, b.percentage)}%; background: ${this.getPaymentModeBarColor(b.mode)};"></div>
-              </div>
-            </td>
           </tr>
         `,
             )
             .join('')
-        : '<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 14px;">No payment modes recorded for this month.</td></tr>';
+        : '<tr><td colspan="5" style="text-align: center; color: #64748b; padding: 14px;">No payment modes recorded for this month.</td></tr>';
 
     // Build Transaction Rows
     const transactionRows =
@@ -760,7 +776,7 @@ export class PdfReportService {
       .replace(/{{TRANSACTION_ROWS}}/g, transactionRows)
       .replace(/{{AUDIT_OBSERVATIONS}}/g, auditObservations);
 
-    const filename = `CW-Payment-Mode-Report-${targetMonth}.pdf`;
+    const filename = `CW-Payment-Mode-Report-${periodSlug}.pdf`;
     return { html: renderedHtml, filename };
   }
 
@@ -862,16 +878,17 @@ export class PdfReportService {
   public static async generatePaymentModesPdfBuffer(
     userId: number,
     monthKey?: string,
+    budgetId?: string,
   ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
     const targetMonth = monthKey || dayjs().format('YYYY-MM');
-    const { html, filename } = await this.generatePaymentModesRenderedHtml(userId, targetMonth);
+    const { html, filename } = await this.generatePaymentModesRenderedHtml(userId, targetMonth, budgetId);
     const browserExe = this.findBrowserExecutable();
 
     // 1. Attempt Puppeteer generation
     try {
       const puppeteerPdf = await this.generateWithPuppeteer(html, browserExe);
       if (puppeteerPdf && puppeteerPdf.length > 0) {
-        logger.info(`Payment Mode PDF generated successfully using Puppeteer for user ${userId} (${targetMonth})`);
+        logger.info(`Payment Mode PDF generated successfully using Puppeteer for user ${userId} (${budgetId || targetMonth})`);
         return {
           buffer: puppeteerPdf,
           mimeType: 'application/pdf',
@@ -900,11 +917,8 @@ export class PdfReportService {
     }
 
     // 3. Fallback: Standard PDF 1.4 binary buffer
-    logger.warn(`Rendering payment mode fallback standard PDF binary for user ${userId} (${targetMonth})`);
-    const metrics = await DashboardService.getDashboardMetrics(userId, {
-      monthYear: targetMonth,
-      budgetId: 'month',
-    });
+    logger.warn(`Rendering payment mode fallback standard PDF binary for user ${userId} (${budgetId || targetMonth})`);
+    const { metrics } = await this.resolvePeriodMetrics(userId, targetMonth, budgetId);
     const fallbackPdf = this.generateStandardPdfBufferForPaymentModes(metrics, targetMonth);
 
     return {
@@ -912,6 +926,192 @@ export class PdfReportService {
       mimeType: 'application/pdf',
       filename,
     };
+  }
+
+  /**
+   * Loads the Bank Accounts & Cards HTML template and injects dynamic period data
+   */
+  public static async generateBankAccountsRenderedHtml(
+    userId: number,
+    monthKey?: string,
+    budgetId?: string,
+  ): Promise<{ html: string; filename: string }> {
+    const { metrics, monthName, startDateStr, endDateStr, periodSlug } =
+      await this.resolvePeriodMetrics(userId, monthKey, budgetId);
+    const generatedAt = dayjs().format('DD-MMM-YYYY HH:mm:ss [IST]');
+    const templatePath = path.join(process.cwd(), 'assets', 'reports', 'bankAccountsAndCardsReport.html');
+    const templateContent = await this.readTemplateStream(templatePath);
+    const logoUrl = this.getLogoDataUrl();
+
+    const userProfile = metrics.userProfile || ({} as any);
+    const userName = userProfile.name || 'Valued User';
+    const userEmail = userProfile.email || 'N/A';
+    const employmentType = userProfile.employment_type || 'Standard';
+
+    const totalPeriodSpent = parseFloat(
+      ((metrics.totalExpenseIncurred || 0) + (metrics.creditCardExpensesTotal || 0)).toFixed(2),
+    );
+    const expensesList = metrics.expensesList || [];
+    const totalTxns = expensesList.length;
+    const paymentAccountBreakdown = metrics.paymentAccountBreakdown || [];
+
+    const totalAccountSpent = parseFloat(
+      paymentAccountBreakdown.reduce((sum: number, item: any) => sum + (item.amount || 0), 0).toFixed(2),
+    );
+    const totalAccountTxns = paymentAccountBreakdown.reduce(
+      (sum: number, item: any) => sum + (item.count || 0),
+      0,
+    );
+    const totalAccountShare =
+      totalPeriodSpent > 0 ? ((totalAccountSpent / totalPeriodSpent) * 100).toFixed(1) : '0.0';
+
+    const dominantAccount =
+      paymentAccountBreakdown.length > 0 && paymentAccountBreakdown[0].amount > 0
+        ? paymentAccountBreakdown[0]
+        : { bank_name: 'None', account_number: '', amount: 0, count: 0, percentage: 0 };
+
+    const avgTxnSize =
+      totalAccountTxns > 0
+        ? (totalAccountSpent / totalAccountTxns).toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : '0.00';
+
+    const docRefNumber = `CW-ACC-${periodSlug.replace(/-/g, '')}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const typeLabels: Record<string, string> = {
+      bank_account: 'Bank Account',
+      credit_prepaid_card: 'Credit / Prepaid Card',
+      debit_card: 'Debit Card',
+    };
+    const typePills: Record<string, string> = {
+      bank_account: 'pill-blue',
+      credit_prepaid_card: 'pill-purple',
+      debit_card: 'pill-orange',
+    };
+    const typeColors: Record<string, string> = {
+      bank_account: '#2563eb',
+      credit_prepaid_card: '#9333ea',
+      debit_card: '#ea580c',
+    };
+
+    const accountRows =
+      paymentAccountBreakdown.length > 0
+        ? paymentAccountBreakdown
+            .map(
+              (acc: any, idx: number) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${acc.bank_name}</strong><br /><span style="color:#64748b;font-size:10px;">${acc.account_number}</span></td>
+            <td><span class="pill ${typePills[acc.type] || 'pill-slate'}">${typeLabels[acc.type] || acc.type}</span></td>
+            <td class="num">${acc.count} Txns</td>
+            <td class="num" style="font-weight: 700; color: #002060;">₹${(acc.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td class="num" style="font-weight: 700;">${acc.percentage}%</td>
+          </tr>
+        `,
+            )
+            .join('')
+        : '<tr><td colspan="6" style="text-align: center; color: #64748b; padding: 14px;">No bank accounts or cards recorded for this user.</td></tr>';
+
+    const transactionRows =
+      expensesList.length > 0
+        ? expensesList
+            .map(
+              (exp: any, idx: number) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="font-weight: 600;">${dayjs(exp.expense_date).format('DD-MMM-YYYY')}</td>
+            <td><strong>${exp.name}</strong></td>
+            <td>${exp.category}</td>
+            <td><span class="pill ${this.getPaymentModePillClass(exp.payment_mode)}">${exp.payment_mode || 'Cash'}</span></td>
+            <td>${exp.accountLabel ? `<strong>${exp.accountLabel}</strong>` : '<span style="color:#94a3b8;">Not Tagged</span>'}</td>
+            <td class="num" style="font-weight: 700; color: #b91c1c;">₹${(exp.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          </tr>
+        `,
+            )
+            .join('')
+        : '<tr><td colspan="7" style="text-align: center; color: #64748b; padding: 14px;">No expense records cataloged for this period.</td></tr>';
+
+    const dominantLabel =
+      dominantAccount.bank_name !== 'None'
+        ? `${dominantAccount.bank_name} (${dominantAccount.account_number})`
+        : 'None';
+
+    const auditObservations = `
+      <li><strong>Most Utilized Account / Card:</strong> Primary tagged channel was <strong>${dominantLabel}</strong> with <strong>₹${(dominantAccount.amount || 0).toLocaleString('en-IN')}</strong> (${dominantAccount.percentage}% of overall period expenditures).</li>
+      <li><strong>Tagged vs Untagged Spend:</strong> <strong>${totalAccountTxns}</strong> out of <strong>${totalTxns}</strong> period transactions were linked to a saved bank account or card, accounting for <strong>${totalAccountShare}%</strong> of total period spend.</li>
+      <li><strong>Saved Instruments Count:</strong> <strong>${paymentAccountBreakdown.length}</strong> active bank accounts and cards were evaluated for this period.</li>
+      <li><strong>Average Ticket Size:</strong> Tagged transactions averaged <strong>₹${avgTxnSize}</strong> per transaction.</li>
+    `;
+
+    const renderedHtml = templateContent
+      .replace(/{{MONTH_NAME}}/g, monthName)
+      .replace(/{{LOGO_URL}}/g, logoUrl)
+      .replace(/{{DOC_REF}}/g, docRefNumber)
+      .replace(/{{START_DATE}}/g, startDateStr)
+      .replace(/{{END_DATE}}/g, endDateStr)
+      .replace(/{{GENERATED_AT}}/g, generatedAt)
+      .replace(/{{USER_NAME}}/g, userName)
+      .replace(/{{USER_EMAIL}}/g, userEmail)
+      .replace(/{{EMPLOYMENT_TYPE}}/g, employmentType)
+      .replace(
+        /{{TOTAL_ACCOUNT_SPENT}}/g,
+        totalAccountSpent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      )
+      .replace(
+        /{{TOTAL_PERIOD_SPENT}}/g,
+        totalPeriodSpent.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      )
+      .replace(/{{TOTAL_ACCOUNT_TXNS}}/g, String(totalAccountTxns))
+      .replace(/{{TOTAL_TXNS}}/g, String(totalTxns))
+      .replace(/{{TOTAL_ACCOUNT_SHARE}}/g, totalAccountShare)
+      .replace(/{{DOMINANT_ACCOUNT}}/g, dominantLabel)
+      .replace(/{{DOMINANT_ACCOUNT_PERCENT}}/g, String(dominantAccount.percentage))
+      .replace(/{{AVG_TXN_SIZE}}/g, avgTxnSize)
+      .replace(/{{ACCOUNT_ROWS}}/g, accountRows)
+      .replace(/{{TRANSACTION_ROWS}}/g, transactionRows)
+      .replace(/{{AUDIT_OBSERVATIONS}}/g, auditObservations);
+
+    const filename = `CW-Bank-Accounts-Cards-Report-${periodSlug}.pdf`;
+    return { html: renderedHtml, filename };
+  }
+
+  /**
+   * Generates PDF binary for Bank Accounts & Cards report
+   */
+  public static async generateBankAccountsPdfBuffer(
+    userId: number,
+    monthKey?: string,
+    budgetId?: string,
+  ): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+    const targetMonth = monthKey || dayjs().format('YYYY-MM');
+    const { html, filename } = await this.generateBankAccountsRenderedHtml(userId, targetMonth, budgetId);
+    const browserExe = this.findBrowserExecutable();
+
+    try {
+      const puppeteerPdf = await this.generateWithPuppeteer(html, browserExe);
+      if (puppeteerPdf && puppeteerPdf.length > 0) {
+        return { buffer: puppeteerPdf, mimeType: 'application/pdf', filename };
+      }
+    } catch (pupErr) {
+      logger.warn(`Puppeteer bank accounts report generation failed: ${(pupErr as Error).message}`);
+    }
+
+    if (browserExe) {
+      try {
+        const cliPdf = await this.generateWithCliBrowser(html, browserExe);
+        if (cliPdf && cliPdf.length > 0) {
+          return { buffer: cliPdf, mimeType: 'application/pdf', filename };
+        }
+      } catch (cliErr) {
+        logger.warn(`Headless CLI bank accounts report failed: ${(cliErr as Error).message}`);
+      }
+    }
+
+    const { metrics } = await this.resolvePeriodMetrics(userId, targetMonth, budgetId);
+    const fallbackPdf = this.generateStandardPdfBufferForPaymentModes(metrics, targetMonth);
+    return { buffer: fallbackPdf, mimeType: 'application/pdf', filename };
   }
 
   /**

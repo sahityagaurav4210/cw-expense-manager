@@ -10,6 +10,8 @@ router.get("/statement/download", authMiddleware, ReportController.downloadState
 router.get("/payment-modes/summary", authMiddleware, ReportController.getPaymentModesSummary);
 router.get("/payment-modes/preview", authMiddleware, ReportController.getPaymentModesPreview);
 router.get("/payment-modes/download", authMiddleware, ReportController.downloadPaymentModesPdf);
+router.get("/bank-accounts/preview", authMiddleware, ReportController.getBankAccountsPreview);
+router.get("/bank-accounts/download", authMiddleware, ReportController.downloadBankAccountsPdf);
 router.get("/financial-year/summary", authMiddleware, ReportController.getFinancialYearSummary);
 router.get("/financial-year/preview", authMiddleware, ReportController.getFinancialYearPreview);
 router.get("/financial-year/download", authMiddleware, ReportController.downloadFinancialYearPdf);

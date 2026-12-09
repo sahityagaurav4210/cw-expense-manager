@@ -20,6 +20,7 @@ import ConfirmationDialog from "../../components/core/ConfirmationDialog";
 import ActiveBudgetCard from "../../components/budget/ActiveBudgetCard";
 import BudgetHistoryList from "../../components/budget/BudgetHistoryList";
 import BudgetInflowDialog from "../../components/dialogs/BudgetInflowDialog";
+import CircularProgressLoader from "../../components/core/CircularProgressLoader";
 import useAppCss from "../../hooks/css/useAppCss";
 
 const BudgetAllocation = () => {
@@ -31,6 +32,7 @@ const BudgetAllocation = () => {
     activeBudget,
     historicalBudgets,
     fetchBudgets,
+    loading,
     formData,
     setCaptchaId,
     errors,
@@ -66,6 +68,14 @@ const BudgetAllocation = () => {
       e.preventDefault();
     }
   };
+
+  if (loading) {
+    return (
+      <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+        <CircularProgressLoader text="Loading, please wait..." />
+      </Paper>
+    );
+  }
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>

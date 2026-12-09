@@ -7,6 +7,8 @@ export enum RedisConstants {
   REQUEST_KEY_PREFIX = "cw-pbb-worker",
   WELCOME_EMAIL_CHANNEL_NAME = "welcome-alerts",
   OTP_EMAIL_CHANNEL_NAME = "otp-alerts",
+  LENDED_MONEY_NOTIFICATION_CHANNEL_NAME = "lended-money-alerts",
+  NEW_EXPENSE_NOTIFICATION_CHANNEL_NAME = "new-expense-alerts",
 }
 
 export enum AppLoggerColors {

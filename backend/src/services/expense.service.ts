@@ -1,9 +1,11 @@
-import { Expense, Category, Budget } from '../db/models';
+import { Expense, Category, Budget, UserPaymentAccount } from '../db/models';
 import { Op } from 'sequelize';
 import { sequelize } from '../config/database.config';
 import { redisClient } from '../config/redis.config';
 import { CaptchaValidationService } from './captchaValidation.service';
 import { EncryptionService } from './encryption.service';
+import { PaymentCryptoService } from './paymentCrypto.service';
+import { maskAccountNumber } from './userPaymentAccount.service';
 import { parseBulkExpenseXlsx, parseAndValidateDate, BulkRowValidationError } from '../utils/xlsxParser';
 import { bulkExpenseRowSchema } from '../validators';
 import dayjs from 'dayjs';
@@ -20,6 +22,26 @@ export class BulkValidationException extends Error {
 }
 
 export class ExpenseService {
+  private static async resolveUserPaymentAccountId(
+    userId: number,
+    rawAccountId: any,
+  ): Promise<number | null> {
+    if (rawAccountId === undefined || rawAccountId === null || rawAccountId === '') {
+      return null;
+    }
+    const parsedId = parseInt(String(rawAccountId), 10);
+    if (Number.isNaN(parsedId) || parsedId <= 0) {
+      throw new Error('Invalid bank account / card selection.');
+    }
+    const account = await UserPaymentAccount.findOne({
+      where: { id: parsedId, user_id: userId, is_deleted: false },
+    });
+    if (!account) {
+      throw new Error('Selected bank account / card not found.');
+    }
+    return parsedId;
+  }
+
   public static async createExpense(userId: number, data: any, file?: Express.Multer.File) {
     const captchaCode = data.captchaText || data.captcha;
     const isCaptchaValid = await CaptchaValidationService.validate(captchaCode, data.captchaId || 'default');
@@ -48,15 +70,41 @@ export class ExpenseService {
     }
 
     const paymentMode = data.payment_mode || 'Cash';
+    const paymentAccountId = await ExpenseService.resolveUserPaymentAccountId(
+      userId,
+      data.payment_account_id,
+    );
+    const shortDescription = data.short_description ? String(data.short_description).trim() : null;
+    const transactionRefNo = data.transaction_ref_no ? String(data.transaction_ref_no).trim() : null;
+    const expenseAmount = parseFloat(data.amount);
     const isCcPayment =
-      data.is_cc_payment === true ||
-      data.is_cc_payment === 'true' ||
-      /credit\s*card\s*bill/i.test(data.name || '');
+      (data.is_cc_payment === true || data.is_cc_payment === 'true') &&
+      paymentMode !== 'Credit Card';
+
+    let shouldSettlePendingDues = false;
+    if (isCcPayment) {
+      const unsettledRows = await Expense.findAll({
+        where: {
+          user_id: userId,
+          payment_mode: 'Credit Card',
+          is_settled: false,
+        },
+        attributes: ['amount'],
+      });
+      const totalPendingDues = unsettledRows.reduce(
+        (sum, row) => sum + (parseFloat(row.amount as any) || 0),
+        0,
+      );
+      if (totalPendingDues > 0 && Math.abs(expenseAmount - totalPendingDues) < 0.01) {
+        shouldSettlePendingDues = true;
+      }
+    }
 
     const expense = await Expense.create({
       user_id: userId,
       name: data.name,
-      amount: parseFloat(data.amount),
+      short_description: shortDescription || null,
+      amount: expenseAmount,
       category_id: data.category_id ? parseInt(data.category_id, 10) : null,
       type: data.type,
       expense_date: data.expense_date || dayjs().format('YYYY-MM-DD'),
@@ -64,11 +112,13 @@ export class ExpenseService {
       bill_original_name: billOriginalName,
       bill_mime_type: billMimeType,
       payment_mode: paymentMode,
+      payment_account_id: paymentAccountId,
+      transaction_ref_no: transactionRefNo || null,
       is_settled: paymentMode === 'Credit Card' ? false : true,
     });
 
-    if (isCcPayment) {
-      // Wipe out all pending credit card dues for this user
+    if (shouldSettlePendingDues) {
+      // Wipe out all pending credit card dues for this user when bill payment matches total dues
       await Expense.update(
         { is_settled: true },
         {
@@ -460,10 +510,29 @@ export class ExpenseService {
 
     const { rows, count } = await Expense.findAndCountAll({
       where: { [Op.and]: whereConditions },
+      attributes: [
+        'id',
+        'name',
+        'amount',
+        'category_id',
+        'type',
+        'expense_date',
+        'payment_mode',
+        'payment_account_id',
+        'transaction_ref_no',
+        'is_settled',
+        'bill_url',
+        'bill_original_name',
+      ],
       include: [
         {
           model: Category,
           attributes: ['id', 'name'],
+          required: false,
+        },
+        {
+          model: UserPaymentAccount,
+          attributes: ['id', 'bank_name', 'account_number', 'type'],
           required: false,
         },
       ],
@@ -473,8 +542,23 @@ export class ExpenseService {
       distinct: true,
     });
 
+    const sanitizedRows = rows.map((row) => {
+      const plain = row.toJSON() as any;
+      if (plain.UserPaymentAccount?.account_number) {
+        try {
+          const decrypted = PaymentCryptoService.decryptFromStorage(
+            plain.UserPaymentAccount.account_number,
+          );
+          plain.UserPaymentAccount.account_number = maskAccountNumber(decrypted);
+        } catch {
+          plain.UserPaymentAccount.account_number = '••••';
+        }
+      }
+      return plain;
+    });
+
     return {
-      rows,
+      rows: sanitizedRows,
       count,
       page,
       size,
@@ -496,6 +580,42 @@ export class ExpenseService {
         isActive: todayStr >= b.from_date && todayStr <= b.to_date,
       })),
     };
+  }
+
+  public static async getExpenseById(userId: number, expenseId: number) {
+    const expense = await Expense.findOne({
+      where: { id: expenseId, user_id: userId },
+      include: [
+        {
+          model: Category,
+          attributes: ['id', 'name'],
+          required: false,
+        },
+        {
+          model: UserPaymentAccount,
+          attributes: ['id', 'bank_name', 'account_number', 'type'],
+          required: false,
+        },
+      ],
+    });
+
+    if (!expense) {
+      throw new Error('Expense record not found.');
+    }
+
+    const plain = expense.toJSON() as any;
+    if (plain.UserPaymentAccount?.account_number) {
+      try {
+        const decrypted = PaymentCryptoService.decryptFromStorage(
+          plain.UserPaymentAccount.account_number,
+        );
+        plain.UserPaymentAccount.account_number = maskAccountNumber(decrypted);
+      } catch {
+        plain.UserPaymentAccount.account_number = '••••';
+      }
+    }
+
+    return plain;
   }
 
   public static async getExpenseBill(userId: number, expenseId: number) {
@@ -638,6 +758,10 @@ export class ExpenseService {
     }
 
     if (data.name !== undefined) expense.name = data.name;
+    if (data.short_description !== undefined) {
+      const trimmed = String(data.short_description || '').trim();
+      expense.short_description = trimmed || null;
+    }
     if (data.amount !== undefined) expense.amount = parseFloat(data.amount);
     if (data.category_id !== undefined) {
       expense.category_id = data.category_id ? parseInt(data.category_id, 10) : null;
@@ -650,27 +774,50 @@ export class ExpenseService {
         expense.is_settled = false;
       }
     }
+    if (data.payment_account_id !== undefined) {
+      expense.payment_account_id = await ExpenseService.resolveUserPaymentAccountId(
+        userId,
+        data.payment_account_id,
+      );
+    }
+    if (data.transaction_ref_no !== undefined) {
+      const trimmedRef = String(data.transaction_ref_no || '').trim();
+      expense.transaction_ref_no = trimmedRef || null;
+    }
     if (data.is_settled !== undefined) {
       expense.is_settled = data.is_settled === true || data.is_settled === 'true';
     }
 
     const isCcPayment =
-      data.is_cc_payment === true ||
-      data.is_cc_payment === 'true' ||
-      /credit\s*card\s*bill/i.test(expense.name || '');
+      (data.is_cc_payment === true || data.is_cc_payment === 'true') &&
+      expense.payment_mode !== 'Credit Card';
 
     if (isCcPayment) {
-      // Wipe out all pending credit card dues for this user
-      await Expense.update(
-        { is_settled: true },
-        {
-          where: {
-            user_id: userId,
-            payment_mode: 'Credit Card',
-            is_settled: false,
-          },
+      const unsettledRows = await Expense.findAll({
+        where: {
+          user_id: userId,
+          payment_mode: 'Credit Card',
+          is_settled: false,
         },
+        attributes: ['amount'],
+      });
+      const totalPendingDues = unsettledRows.reduce(
+        (sum, row) => sum + (parseFloat(row.amount as any) || 0),
+        0,
       );
+      const expenseAmount = parseFloat(expense.amount as any) || 0;
+      if (totalPendingDues > 0 && Math.abs(expenseAmount - totalPendingDues) < 0.01) {
+        await Expense.update(
+          { is_settled: true },
+          {
+            where: {
+              user_id: userId,
+              payment_mode: 'Credit Card',
+              is_settled: false,
+            },
+          },
+        );
+      }
     }
 
     await expense.save();

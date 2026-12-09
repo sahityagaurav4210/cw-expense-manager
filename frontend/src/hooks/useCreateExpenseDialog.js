@@ -1,45 +1,57 @@
-import { useState } from "react";
-import dayjs from "dayjs";
-import { createExpenseApi, updateExpenseApi } from "../services/expense.service";
-import { expenseZodSchema, editExpenseZodSchema } from "../validators/zodSchemas";
-import { useUI } from "../context/UIContext";
+import { useState } from 'react';
+import dayjs from 'dayjs';
+import { createExpenseApi, updateExpenseApi } from '../services/expense.service';
+import { expenseZodSchema, editExpenseZodSchema } from '../validators/zodSchemas';
+import { useUI } from '../context/UIContext';
 
 export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
   const { showAlert } = useUI();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [formData, setFormData] = useState({
-    name: "",
-    amount: "",
-    category_id: "",
-    type: "Variable",
-    expense_date: dayjs().format("YYYY-MM-DD"),
-    payment_mode: "Cash",
+    name: '',
+    short_description: '',
+    amount: '',
+    category_id: '',
+    type: 'Variable',
+    expense_date: dayjs().format('YYYY-MM-DD'),
+    payment_mode: 'Cash',
+    payment_account_id: '',
+    transaction_ref_no: '',
     is_cc_payment: false,
-    captchaText: "",
+    captchaText: '',
   });
   const [billFile, setBillFile] = useState(null);
   const [isBillReady, setIsBillReady] = useState(true);
-  const [captchaId, setCaptchaId] = useState("");
+  const [captchaId, setCaptchaId] = useState('');
   const [errors, setErrors] = useState({});
 
   const handleChange = (field) => (e) => {
-    const value = e?.target?.type === "checkbox" ? e.target.checked : e?.target?.value;
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    const value = e?.target?.type === 'checkbox' ? e.target.checked : e?.target?.value;
+    setFormData((prev) => {
+      if (field === 'payment_mode' && value === 'Credit Card') {
+        return { ...prev, payment_mode: value, is_cc_payment: false };
+      }
+      return { ...prev, [field]: value };
+    });
+
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: null }));
   };
 
   const handleOpenModal = () => {
     setEditingExpense(null);
     setFormData({
-      name: "",
-      amount: "",
-      category_id: "",
-      type: "Variable",
-      expense_date: dayjs().format("YYYY-MM-DD"),
-      payment_mode: "Cash",
+      name: '',
+      short_description: '',
+      amount: '',
+      category_id: '',
+      type: 'Variable',
+      expense_date: dayjs().format('YYYY-MM-DD'),
+      payment_mode: 'Cash',
+      payment_account_id: '',
+      transaction_ref_no: '',
       is_cc_payment: false,
-      captchaText: "",
+      captchaText: '',
     });
     setBillFile(null);
     setIsBillReady(true);
@@ -50,23 +62,21 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
   const handleOpenEditModal = (expense) => {
     setEditingExpense(expense);
     setFormData({
-      name: expense.name || "",
-      amount: expense.amount !== undefined ? String(expense.amount) : "",
+      name: expense.name || '',
+      short_description: expense.short_description || '',
+      amount: expense.amount !== undefined ? String(expense.amount) : '',
       category_id: expense.category_id
         ? String(expense.category_id)
         : expense.Category?.id
-        ? String(expense.Category.id)
-        : "",
-      type: expense.type || "Variable",
-      expense_date: expense.expense_date
-        ? dayjs(expense.expense_date).format("YYYY-MM-DD")
-        : dayjs().format("YYYY-MM-DD"),
-      payment_mode: expense.payment_mode || "Cash",
-      is_cc_payment: Boolean(
-        expense.is_cc_payment ||
-        /credit\s*card\s*bill/i.test(expense.name || "")
-      ),
-      captchaText: "",
+          ? String(expense.Category.id)
+          : '',
+      type: expense.type || 'Variable',
+      expense_date: expense.expense_date ? dayjs(expense.expense_date).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
+      payment_mode: expense.payment_mode || 'Cash',
+      payment_account_id: expense.payment_account_id ? String(expense.payment_account_id) : '',
+      transaction_ref_no: expense.transaction_ref_no || '',
+      is_cc_payment: Boolean(expense.is_cc_payment),
+      captchaText: '',
     });
     setBillFile(null);
     setIsBillReady(true);
@@ -83,7 +93,7 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
   };
 
   const handleKeyDownNumber = (e) => {
-    if (["e", "E", "+", "-"].includes(e.key)) {
+    if (['e', 'E', '+', '-'].includes(e.key)) {
       e.preventDefault();
     }
   };
@@ -91,7 +101,7 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
   const requestCreateConfirmation = (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!isBillReady) {
-      showAlert("Please wait for the bill file upload to complete processing.", "warning");
+      showAlert('Please wait for the bill file upload to complete processing.', 'warning');
       return;
     }
 
@@ -101,27 +111,25 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
       const formatted = {};
       result.error.errors.forEach((err) => (formatted[err.path[0]] = err.message));
       setErrors(formatted);
-      showAlert("Please fix validation errors.", "error");
+      showAlert('Please fix validation errors.', 'error');
       return;
     }
 
     if (onConfirmRequest) {
       if (editingExpense) {
         onConfirmRequest({
-          heading: "Update Expense Record",
-          text: `Confirm updating expense "${formData.name}" (₹${parseFloat(
-            formData.amount
-          ).toLocaleString("en-IN")})?`,
-          actionType: "UPDATE",
+          heading: 'Update Expense Record',
+          text: `Confirm updating expense "${formData.name}" (₹${parseFloat(formData.amount).toLocaleString('en-IN')})?`,
+          actionType: 'UPDATE',
           targetExpense: editingExpense,
         });
       } else {
         onConfirmRequest({
-          heading: "Add Expense Record",
-          text: `Confirm adding expense "${formData.name}" of amount ₹${parseFloat(
-            formData.amount
-          ).toLocaleString("en-IN")}${billFile ? " with attached bill" : ""}?`,
-          actionType: "CREATE",
+          heading: 'Add Expense Record',
+          text: `Confirm adding expense "${formData.name}" of amount ₹${parseFloat(formData.amount).toLocaleString(
+            'en-IN',
+          )}${billFile ? ' with attached bill' : ''}?`,
+          actionType: 'CREATE',
         });
       }
     }
@@ -129,25 +137,34 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
 
   const executeCreateExpense = async () => {
     const payload = new FormData();
-    payload.append("name", formData.name);
-    payload.append("amount", formData.amount);
-    if (formData.category_id) {
-      payload.append("category_id", formData.category_id);
+    payload.append('name', formData.name);
+    if (formData.short_description && formData.short_description.trim()) {
+      payload.append('short_description', formData.short_description.trim());
     }
-    payload.append("type", formData.type);
-    payload.append("expense_date", formData.expense_date);
-    payload.append("payment_mode", formData.payment_mode || "Cash");
-    payload.append("is_cc_payment", formData.is_cc_payment ? "true" : "false");
-    payload.append("captchaText", formData.captchaText);
+    payload.append('amount', formData.amount);
+    if (formData.category_id) {
+      payload.append('category_id', formData.category_id);
+    }
+    payload.append('type', formData.type);
+    payload.append('expense_date', formData.expense_date);
+    payload.append('payment_mode', formData.payment_mode || 'Cash');
+    if (formData.payment_account_id) {
+      payload.append('payment_account_id', formData.payment_account_id);
+    }
+    if (formData.transaction_ref_no && formData.transaction_ref_no.trim()) {
+      payload.append('transaction_ref_no', formData.transaction_ref_no.trim());
+    }
+    payload.append('is_cc_payment', formData.is_cc_payment ? 'true' : 'false');
+    payload.append('captchaText', formData.captchaText);
     if (captchaId) {
-      payload.append("captchaId", captchaId);
+      payload.append('captchaId', captchaId);
     }
     if (billFile) {
-      payload.append("bill", billFile);
+      payload.append('bill', billFile);
     }
 
     await createExpenseApi(payload);
-    showAlert("Expense recorded successfully!", "success");
+    showAlert('Expense recorded successfully!', 'success');
     handleCloseModal();
     if (onSuccess) onSuccess();
   };
@@ -155,27 +172,30 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
   const executeUpdateExpense = async () => {
     if (!editingExpense) return;
     const payload = new FormData();
-    payload.append("name", formData.name);
-    payload.append("amount", formData.amount);
+    payload.append('name', formData.name);
+    payload.append('short_description', (formData.short_description || '').trim());
+    payload.append('amount', formData.amount);
     if (formData.category_id) {
-      payload.append("category_id", formData.category_id);
+      payload.append('category_id', formData.category_id);
     }
-    payload.append("type", formData.type);
-    payload.append("expense_date", formData.expense_date);
-    payload.append("payment_mode", formData.payment_mode || "Cash");
-    payload.append("is_cc_payment", formData.is_cc_payment ? "true" : "false");
+    payload.append('type', formData.type);
+    payload.append('expense_date', formData.expense_date);
+    payload.append('payment_mode', formData.payment_mode || 'Cash');
+    payload.append('payment_account_id', formData.payment_account_id || '');
+    payload.append('transaction_ref_no', (formData.transaction_ref_no || '').trim());
+    payload.append('is_cc_payment', formData.is_cc_payment ? 'true' : 'false');
     if (formData.captchaText) {
-      payload.append("captchaText", formData.captchaText);
+      payload.append('captchaText', formData.captchaText);
     }
     if (captchaId) {
-      payload.append("captchaId", captchaId);
+      payload.append('captchaId', captchaId);
     }
     if (billFile) {
-      payload.append("bill", billFile);
+      payload.append('bill', billFile);
     }
 
     await updateExpenseApi(editingExpense.id, payload);
-    showAlert("Expense updated successfully!", "success");
+    showAlert('Expense updated successfully!', 'success');
     handleCloseModal();
     if (onSuccess) onSuccess();
   };

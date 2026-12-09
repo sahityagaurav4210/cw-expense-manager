@@ -20,6 +20,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PaperComponent from "../core/PaperComponent";
 import AppDialogTitle from "../core/AppDialogTitle";
 import CaptchaComponent from "../core/CaptchaComponent";
+import CircularProgressLoader from "../core/CircularProgressLoader";
 
 const CONTACT_CATEGORIES = [
   "Friend",
@@ -42,20 +43,21 @@ const EditContactDialog = ({
   handleFileChange,
   handleRemovePhoto,
   onSubmit,
+  submitting = false,
 }) => {
   const fileInputRef = useRef(null);
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={submitting ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       PaperComponent={PaperComponent}
     >
       <AppDialogTitle
         title="Edit Contact"
-        onClose={onClose}
+        onClose={submitting ? () => {} : onClose}
         Icon={<EditIcon sx={{ color: "white" }} />}
       />
       <Box
@@ -70,6 +72,11 @@ const EditContactDialog = ({
         }}
       >
         <DialogContent dividers sx={{ overflowY: "auto" }}>
+          {submitting ? (
+            <Box py={6}>
+              <CircularProgressLoader text="Loading, please wait" takeHeight={false} />
+            </Box>
+          ) : (
           <Box display="flex" flexDirection="column" gap={2}>
             {/* Avatar / Profile Photo Upload */}
             <Box
@@ -285,12 +292,13 @@ const EditContactDialog = ({
               />
             )}
           </Box>
+          )}
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={onClose} variant="outlined" color="secondary">
+          <Button onClick={onClose} variant="outlined" color="secondary" disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" color="primary" sx={{ fontWeight: 700 }}>
+          <Button type="submit" variant="contained" color="primary" disabled={submitting} sx={{ fontWeight: 700 }}>
             Update Contact
           </Button>
         </DialogActions>

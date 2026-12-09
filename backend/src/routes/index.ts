@@ -10,6 +10,7 @@ import reportRoutes from './report.routes';
 import debtRoutes from './debt.routes';
 import contactRoutes from './contact.routes';
 import paymentOptionRoutes from './paymentOption.routes';
+import userPaymentAccountRoutes from './userPaymentAccount.routes';
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/reports', reportRoutes);
 router.use('/debts', debtRoutes);
 router.use('/contacts', contactRoutes);
 router.use('/payment-options', paymentOptionRoutes);
+router.use('/user-payment-accounts', userPaymentAccountRoutes);
 
 export default router;

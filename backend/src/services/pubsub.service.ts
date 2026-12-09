@@ -28,11 +28,36 @@ export interface OtpEmailParams {
   subject?: string;
 }
 
+export interface LendedMoneyNotificationParams {
+  email: string;
+  borrowerName: string;
+  lenderName: string;
+  lenderEmail: string;
+  amount: string;
+  lentDate: string;
+  dueDate?: string;
+  notes?: string;
+  supportEmail?: string;
+  subject?: string;
+}
+
+export interface NewExpenseNotificationParams {
+  email: string;
+  name: string;
+  todayExpenseCount: number;
+  totalExpenseSum: string;
+  date: string;
+  supportEmail?: string;
+  subject?: string;
+}
+
 export class PubSubService {
   private static readonly CHANNELS = {
     LOGIN_UPDATES: "login_updates",
     FAILED_LOGIN_UPDATES: "failed_login_updates",
     OTP_ALERTS: "otp-alerts",
+    LENDED_MONEY_ALERTS: "lended-money-alerts",
+    NEW_EXPENSE_ALERTS: "new-expense-alerts",
   };
 
   /**
@@ -122,5 +147,50 @@ export class PubSubService {
     };
 
     await this.publish(this.CHANNELS.OTP_ALERTS, payload);
+  }
+
+  /**
+   * Sends money lent notification email to the borrower via Redis pub/sub
+   */
+  public static async publishLendedMoneyNotification(params: LendedMoneyNotificationParams): Promise<void> {
+    const payload = {
+      content: {
+        email: params.email,
+        borrowerName: params.borrowerName,
+        lenderName: params.lenderName,
+        lenderEmail: params.lenderEmail,
+        amount: params.amount,
+        lentDate: params.lentDate,
+        dueDate: params.dueDate || "Not specified",
+        notes: params.notes || "N/A",
+        supportEmail: params.supportEmail || "mailto:support@codingworks.in",
+        subject: params.subject || `Money Lent Notification from ${params.lenderName}`,
+      },
+      timestamp: dayjs().format("YYYY-MM-DD HH:mm:ss"),
+    };
+
+    await this.publish(this.CHANNELS.LENDED_MONEY_ALERTS, payload);
+  }
+
+  /**
+   * Sends daily new expense summary email to the user via Redis pub/sub
+   */
+  public static async publishNewExpenseNotification(params: NewExpenseNotificationParams): Promise<void> {
+    const payload = {
+      content: {
+        email: params.email,
+        name: params.name,
+        todayExpenseCount: params.todayExpenseCount,
+        totalExpenseSum: params.totalExpenseSum,
+        date: params.date,
+        supportEmail: params.supportEmail || "mailto:support@codingworks.in",
+        subject:
+          params.subject ||
+          `Daily Expense Summary (${params.date}): ${params.todayExpenseCount} expense(s) worth ₹${params.totalExpenseSum}`,
+      },
+      timestamp: dayjs().format("YYYY-MM-DD HH:mm:ss"),
+    };
+
+    await this.publish(this.CHANNELS.NEW_EXPENSE_ALERTS, payload);
   }
 }

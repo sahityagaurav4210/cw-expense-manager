@@ -38,6 +38,7 @@ export const useContacts = () => {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [captchaId, setCaptchaId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const [confirmDialog, setConfirmDialog] = useState({
     open: false,
@@ -152,6 +153,7 @@ export const useContacts = () => {
 
   const handleSubmitCreate = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     const result = contactZodSchema.safeParse(formData);
     if (!result.success) {
       const fieldErrors = {};
@@ -163,6 +165,7 @@ export const useContacts = () => {
       return;
     }
 
+    setSubmitting(true);
     try {
       const payload = new FormData();
       Object.keys(formData).forEach((key) => {
@@ -186,12 +189,14 @@ export const useContacts = () => {
         err.response?.data?.message || "Failed to create contact.",
         "error"
       );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleSubmitEdit = async (e) => {
     e.preventDefault();
-    if (!selectedContact) return;
+    if (!selectedContact || submitting) return;
 
     const result = contactZodSchema.safeParse(formData);
     if (!result.success) {
@@ -204,6 +209,7 @@ export const useContacts = () => {
       return;
     }
 
+    setSubmitting(true);
     try {
       const payload = new FormData();
       Object.keys(formData).forEach((key) => {
@@ -227,6 +233,8 @@ export const useContacts = () => {
         err.response?.data?.message || "Failed to update contact.",
         "error"
       );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -289,6 +297,7 @@ export const useContacts = () => {
   return {
     contacts,
     loading,
+    submitting,
     filterCategory,
     setFilterCategory,
     searchQuery,

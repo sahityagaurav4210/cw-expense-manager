@@ -51,26 +51,32 @@ const MonthSelector = ({
   label = 'Select Statement Month:',
   pastMonths = 24,
   futureMonths = 6,
+  customOptions = null,
   disabled = false,
   size = 'small',
   sx = {},
 }) => {
-  const options = useMemo(
+  const defaultOptions = useMemo(
     () => generateMonthOptions(pastMonths, futureMonths),
     [pastMonths, futureMonths],
   );
 
+  const options = useMemo(
+    () => (Array.isArray(customOptions) && customOptions.length > 0 ? customOptions : defaultOptions),
+    [customOptions, defaultOptions],
+  );
+
   const selectedOption = useMemo(() => {
     if (!value) {
-      return options.find((o) => o.isCurrent) || options[futureMonths] || options[0];
+      return options.find((o) => o.isCurrent) || options[0];
     }
-    return options.find((o) => o.value === value) || {
+    return options.find((o) => o.value === value) || options[0] || {
       label: dayjs(`${value}-01`).format('MMMM YYYY'),
       displayMonth: dayjs(`${value}-01`).format('MMMM YYYY'),
       value,
       isCurrent: value === dayjs().format('YYYY-MM'),
     };
-  }, [options, value, futureMonths]);
+  }, [options, value]);
 
   const handleChange = (event, newOption) => {
     if (newOption && onChange) {
@@ -110,11 +116,11 @@ const MonthSelector = ({
           disableClearable
           disabled={disabled}
           size={size}
-          sx={{ width: { xs: '100%', sm: 260 } }}
+          sx={{ width: { xs: '100%', sm: 290 } }}
           renderInput={(params) => (
             <TextField
               {...params}
-              placeholder="Choose Month"
+              placeholder="Choose Period"
               variant="outlined"
               size={size}
             />
@@ -124,7 +130,7 @@ const MonthSelector = ({
 
       <Box display="flex" alignItems="center" gap={1}>
         <Chip
-          label={selectedOption?.displayMonth || 'Selected Month'}
+          label={selectedOption?.displayMonth || 'Selected Period'}
           color={selectedOption?.isCurrent ? 'primary' : 'default'}
           variant={selectedOption?.isCurrent ? 'filled' : 'outlined'}
           size="small"
@@ -141,6 +147,14 @@ MonthSelector.propTypes = {
   label: PropTypes.string,
   pastMonths: PropTypes.number,
   futureMonths: PropTypes.number,
+  customOptions: PropTypes.arrayOf(
+    PropTypes.shape({
+      label: PropTypes.string.isRequired,
+      value: PropTypes.string.isRequired,
+      displayMonth: PropTypes.string,
+      isCurrent: PropTypes.bool,
+    }),
+  ),
   disabled: PropTypes.bool,
   size: PropTypes.string,
   sx: PropTypes.object,

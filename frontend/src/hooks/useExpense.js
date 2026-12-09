@@ -5,6 +5,7 @@ import {
   deleteExpenseApi,
 } from "../services/expense.service";
 import { getCategoriesApi } from "../services/category.service";
+import { getUserPaymentAccountsApi } from "../services/user.service";
 import { useUI } from "../context/UIContext";
 import { useCreateExpenseDialog } from "./useCreateExpenseDialog";
 import { useBulkExpenseDialog } from "./useBulkExpenseDialog";
@@ -15,6 +16,7 @@ export const useExpense = () => {
   const mrtPagination = useAppMRTPagination();
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [paymentAccounts, setPaymentAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // Approach 1 - Budget Period Filtering states
@@ -46,9 +48,10 @@ export const useExpense = () => {
         payload.to_date = dayjs(selectedMonth).endOf("month").format("YYYY-MM-DD");
       }
 
-      const [expRes, catRes] = await Promise.all([
+      const [expRes, catRes, accRes] = await Promise.all([
         getPaginatedExpensesApi(payload),
         getCategoriesApi(),
+        getUserPaymentAccountsApi().catch(() => ({ data: [] })),
       ]);
 
       setExpenses(expRes.data || []);
@@ -60,6 +63,7 @@ export const useExpense = () => {
         setActiveBudget(expRes.activeBudget);
       }
       setCategories(catRes.data || []);
+      setPaymentAccounts(accRes.data || []);
     } catch (err) {
       showAlert(err.response?.data?.message || "Failed to load expenses data.", "error");
     } finally {
@@ -151,6 +155,7 @@ export const useExpense = () => {
   return {
     expenses,
     categories,
+    paymentAccounts,
     loading,
     fetchData,
     // Pagination & MRT state from useAppMRTPagination

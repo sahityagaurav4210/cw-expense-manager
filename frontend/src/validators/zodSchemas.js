@@ -118,12 +118,29 @@ export const expenseZodSchema = z.object({
     .refine((val) => !/[eE]/.test(val) && !isNaN(Number(val)) && Number(val) > 0, {
       message: "Scientific notation is not allowed. Must be a valid positive number.",
     }),
+  short_description: z
+    .string()
+    .max(250, "Short description cannot exceed 250 characters")
+    .regex(
+      /^[a-zA-Z0-9\s,\-/()._&₹#*]*$/,
+      "Only letters, numbers, spaces, and , - / ( ) . _ & ₹ # * are allowed"
+    )
+    .optional(),
   category_id: z.string().optional(),
   type: z.enum(["Fixed", "Variable"], {
     errorMap: () => ({ message: "Expense type must be Fixed or Variable" }),
   }),
   expense_date: z.string().optional(),
   payment_mode: z.string().optional(),
+  payment_account_id: z.string().optional(),
+  transaction_ref_no: z
+    .string()
+    .max(100, "Transaction / UPI reference number cannot exceed 100 characters")
+    .regex(
+      /^[a-zA-Z0-9\s\-_\/]*$/,
+      "Only letters, numbers, spaces, -, _, and / are allowed"
+    )
+    .optional(),
   is_settled: z.boolean().optional(),
   is_cc_payment: z.boolean().optional(),
   captchaText: z.string().min(1, "CAPTCHA is required"),
@@ -142,12 +159,29 @@ export const editExpenseZodSchema = z.object({
     .refine((val) => !/[eE]/.test(val) && !isNaN(Number(val)) && Number(val) > 0, {
       message: "Scientific notation is not allowed. Must be a valid positive number.",
     }),
+  short_description: z
+    .string()
+    .max(250, "Short description cannot exceed 250 characters")
+    .regex(
+      /^[a-zA-Z0-9\s,\-/()._&₹#*]*$/,
+      "Only letters, numbers, spaces, and , - / ( ) . _ & ₹ # * are allowed"
+    )
+    .optional(),
   category_id: z.string().optional(),
   type: z.enum(["Fixed", "Variable"], {
     errorMap: () => ({ message: "Expense type must be Fixed or Variable" }),
   }),
   expense_date: z.string().optional(),
   payment_mode: z.string().optional(),
+  payment_account_id: z.string().optional(),
+  transaction_ref_no: z
+    .string()
+    .max(100, "Transaction / UPI reference number cannot exceed 100 characters")
+    .regex(
+      /^[a-zA-Z0-9\s\-_\/]*$/,
+      "Only letters, numbers, spaces, -, _, and / are allowed"
+    )
+    .optional(),
   is_settled: z.boolean().optional(),
   is_cc_payment: z.boolean().optional(),
   captchaText: z.string().optional(),

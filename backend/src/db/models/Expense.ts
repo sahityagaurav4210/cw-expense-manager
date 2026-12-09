@@ -2,12 +2,14 @@ import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../config/database.config';
 import { User } from './User';
 import { Category } from './Category';
+import { UserPaymentAccount } from './UserPaymentAccount';
 
 export interface ExpenseAttributes {
   id?: number;
   user_id: number;
   category_id?: number | null;
   name: string;
+  short_description?: string | null;
   amount: number;
   type: 'Fixed' | 'Variable';
   expense_date?: string;
@@ -15,6 +17,8 @@ export interface ExpenseAttributes {
   bill_original_name?: string | null;
   bill_mime_type?: string | null;
   payment_mode?: string | null;
+  payment_account_id?: number | null;
+  transaction_ref_no?: string | null;
   is_settled?: boolean;
   created_at?: Date;
   updated_at?: Date;
@@ -25,6 +29,7 @@ export class Expense extends Model<ExpenseAttributes> implements ExpenseAttribut
   declare public user_id: number;
   declare public category_id: number | null;
   declare public name: string;
+  declare public short_description: string | null;
   declare public amount: number;
   declare public type: 'Fixed' | 'Variable';
   declare public expense_date: string;
@@ -32,6 +37,8 @@ export class Expense extends Model<ExpenseAttributes> implements ExpenseAttribut
   declare public bill_original_name: string | null;
   declare public bill_mime_type: string | null;
   declare public payment_mode: string | null;
+  declare public payment_account_id: number | null;
+  declare public transaction_ref_no: string | null;
   declare public is_settled: boolean;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
@@ -64,6 +71,10 @@ Expense.init(
       type: DataTypes.STRING(100),
       allowNull: false,
     },
+    short_description: {
+      type: DataTypes.STRING(250),
+      allowNull: true,
+    },
     amount: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
@@ -94,6 +105,18 @@ Expense.init(
       allowNull: true,
       defaultValue: 'Cash',
     },
+    payment_account_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: UserPaymentAccount,
+        key: 'id',
+      },
+    },
+    transaction_ref_no: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+    },
     is_settled: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
@@ -114,3 +137,5 @@ User.hasMany(Expense, { foreignKey: 'user_id' });
 Expense.belongsTo(User, { foreignKey: 'user_id' });
 Category.hasMany(Expense, { foreignKey: 'category_id' });
 Expense.belongsTo(Category, { foreignKey: 'category_id' });
+UserPaymentAccount.hasMany(Expense, { foreignKey: 'payment_account_id' });
+Expense.belongsTo(UserPaymentAccount, { foreignKey: 'payment_account_id' });

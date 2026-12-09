@@ -23,6 +23,11 @@ export const getExpensesApi = async () => {
   return response.data;
 };
 
+export const getExpenseByIdApi = async (id) => {
+  const response = await axiosInstance.get(`/expenses/${id}`);
+  return response.data;
+};
+
 export const getPaginatedExpensesApi = async (payload) => {
   const response = await axiosInstance.post("/expenses/paginate", payload);
   return response.data;

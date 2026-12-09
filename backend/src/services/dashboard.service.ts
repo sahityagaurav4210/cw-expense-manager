@@ -1,4 +1,16 @@
-import { Expense, Budget, Category, Debt, User, BudgetInflow, PaymentOptionsMaster } from '../db/models';
+import {
+  Expense,
+  Budget,
+  Category,
+  Debt,
+  User,
+  BudgetInflow,
+  PaymentOptionsMaster,
+  UserPaymentAccount,
+} from '../db/models';
+import { redisClient } from '../config/redis.config';
+import { PaymentCryptoService } from './paymentCrypto.service';
+import { maskAccountNumber } from './userPaymentAccount.service';
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 
@@ -291,6 +303,93 @@ export class DashboardService {
       }))
       .sort((a, b) => b.amount - a.amount || b.count - a.count || a.mode.localeCompare(b.mode));
 
+    // Group expenses by user's saved Bank Accounts & Cards (cached in Redis with short 60s TTL)
+    const accountCacheKey = `dashboard:payment_accounts:v1:user:${userId}:${startDate}:${endDate}`;
+    let paymentAccountBreakdown: Array<{
+      id: number;
+      bank_name: string;
+      account_number: string;
+      type: string;
+      amount: number;
+      count: number;
+      percentage: number;
+    }> | null = null;
+
+    try {
+      const cachedAccounts = await redisClient.get(accountCacheKey);
+      if (cachedAccounts) {
+        paymentAccountBreakdown = JSON.parse(cachedAccounts);
+      }
+    } catch {}
+
+    if (!paymentAccountBreakdown) {
+      const userAccounts = await UserPaymentAccount.findAll({
+        where: { user_id: userId, is_deleted: false },
+        order: [['id', 'DESC']],
+      }).catch(() => []);
+
+      const accountMap: {
+        [key: number]: {
+          id: number;
+          bank_name: string;
+          account_number: string;
+          type: string;
+          amount: number;
+          count: number;
+        };
+      } = {};
+
+      userAccounts.forEach((acc) => {
+        let masked = '••••';
+        try {
+          const decrypted = PaymentCryptoService.decryptFromStorage(acc.account_number);
+          masked = maskAccountNumber(decrypted);
+        } catch {}
+
+        accountMap[acc.id] = {
+          id: acc.id,
+          bank_name: acc.bank_name,
+          account_number: masked,
+          type: acc.type,
+          amount: 0,
+          count: 0,
+        };
+      });
+
+      periodExpenses.forEach((e) => {
+        const accId = e.payment_account_id;
+        if (accId && accountMap[accId]) {
+          const amt = parseFloat(e.amount as any) || 0;
+          accountMap[accId].amount += amt;
+          accountMap[accId].count += 1;
+        }
+      });
+
+      paymentAccountBreakdown = Object.values(accountMap)
+        .map((item) => ({
+          ...item,
+          amount: parseFloat(item.amount.toFixed(2)),
+          percentage:
+            allPeriodSpends > 0
+              ? parseFloat(((item.amount / allPeriodSpends) * 100).toFixed(1))
+              : 0,
+        }))
+        .sort((a, b) => b.amount - a.amount || b.count - a.count || a.bank_name.localeCompare(b.bank_name));
+
+      try {
+        await redisClient.set(accountCacheKey, JSON.stringify(paymentAccountBreakdown), 'EX', 60);
+      } catch {}
+    }
+
+    const accountLookup = new Map<number, { bank_name: string; account_number: string; type: string }>();
+    (paymentAccountBreakdown || []).forEach((acc) => {
+      accountLookup.set(acc.id, {
+        bank_name: acc.bank_name,
+        account_number: acc.account_number,
+        type: acc.type,
+      });
+    });
+
     // Detailed Itemized Expenses List (Sorted latest to earliest)
     const expensesList = periodExpenses
       .sort((a, b) => {
@@ -298,18 +397,23 @@ export class DashboardService {
         const dateB = b.expense_date || b.created_at;
         return dayjs(dateB).valueOf() - dayjs(dateA).valueOf();
       })
-      .map((e) => ({
-        id: e.id,
-        name: e.name,
-        amount: parseFloat(e.amount as any),
-        type: e.type,
-        category: (e as any).Category?.name || 'General',
-        payment_mode: e.payment_mode || 'Cash',
-        is_settled: Boolean(e.is_settled),
-        expense_date: e.expense_date || dayjs(e.created_at).format('YYYY-MM-DD'),
-        hasReceipt: Boolean(e.bill_url),
-        bill_url: e.bill_url,
-      }));
+      .map((e) => {
+        const acc = e.payment_account_id ? accountLookup.get(e.payment_account_id) : null;
+        return {
+          id: e.id,
+          name: e.name,
+          amount: parseFloat(e.amount as any),
+          type: e.type,
+          category: (e as any).Category?.name || 'General',
+          payment_mode: e.payment_mode || 'Cash',
+          payment_account_id: e.payment_account_id || null,
+          accountLabel: acc ? `${acc.bank_name} (${acc.account_number})` : null,
+          is_settled: Boolean(e.is_settled),
+          expense_date: e.expense_date || dayjs(e.created_at).format('YYYY-MM-DD'),
+          hasReceipt: Boolean(e.bill_url),
+          bill_url: e.bill_url,
+        };
+      });
 
     // Inflows for target budget / period
     const allInflows = await BudgetInflow.findAll({
@@ -451,6 +555,7 @@ export class DashboardService {
       pendingCreditCardDues: parseFloat(pendingCreditCardDues.toFixed(2)),
       creditCardExpensesTotal: periodCreditCardExpense,
       paymentModeBreakdown,
+      paymentAccountBreakdown,
       debtsSummary,
       analytics: {
         budgetUsagePercent,

@@ -47,6 +47,7 @@ const ContactsManager = () => {
   const {
     contacts,
     loading,
+    submitting,
     filterCategory,
     setFilterCategory,
     // Create Modal
@@ -184,6 +185,7 @@ const ContactsManager = () => {
         handleFileChange={handleFileChange}
         handleRemovePhoto={handleRemovePhoto}
         onSubmit={handleSubmitCreate}
+        submitting={submitting}
       />
 
       {/* Edit Contact Dialog */}
@@ -198,6 +200,7 @@ const ContactsManager = () => {
         handleFileChange={handleFileChange}
         handleRemovePhoto={handleRemovePhoto}
         onSubmit={handleSubmitEdit}
+        submitting={submitting}
       />
 
       {/* Confirmation Dialog for Delete */}
@@ -205,8 +208,8 @@ const ContactsManager = () => {
         open={confirmDialog.open}
         heading={confirmDialog.heading}
         text={confirmDialog.text}
-        loading={confirmDialog.loading}
-        onConfirm={executeConfirmedDelete}
+        isLoading={confirmDialog.loading}
+        onSuccess={executeConfirmedDelete}
         onCancel={() =>
           setConfirmDialog({
             open: false,
@@ -216,6 +219,7 @@ const ContactsManager = () => {
             loading: false,
           })
         }
+        okBtnTxt="Yes, Delete"
       />
     </Paper>
   );

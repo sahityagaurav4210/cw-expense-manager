@@ -13,6 +13,7 @@ import CORSConfig from './config/cors.config';
 import HelmetConfig from './config/helmet.config';
 import { globalRequestLoggerMiddleware } from './middlewares/global.middleware';
 import FileUtility from './utils/file';
+import { DailyExpenseCronService } from './services/dailyExpenseCron.service';
 
 dotenv.config();
 
@@ -94,6 +95,7 @@ async function bootstrap() {
     await sequelize.query(FileUtility.readFile('sql/createMasterSchema.sql'));
     await sequelize.query(FileUtility.readFile('sql/createPublicSchema.sql'));
     await sequelize.query(FileUtility.readFile('sql/alterUsersTableQuery.sql')).catch(() => {});
+    await sequelize.query(FileUtility.readFile('sql/createUserPaymentAccountsTableQuery.sql')).catch(() => {});
     await sequelize.query(FileUtility.readFile('sql/alterExpenseTableQuery.sql')).catch(() => {});
     await sequelize.query(FileUtility.readFile('sql/createBudgetInflowsTableQuery.sql')).catch(() => {});
     await sequelize.query(FileUtility.readFile('sql/createDebtsTableQuery.sql')).catch(() => {});
@@ -109,6 +111,7 @@ async function bootstrap() {
 
     logger.info(`ExM Backend Service started successfully on port ${PORT}`);
     logger.info('Database schemas synced successfully.');
+    DailyExpenseCronService.start();
   } catch (err) {
     logger.error(`Server initialization failed: ${(err as Error).message}`, {
       stack: (err as Error).stack,

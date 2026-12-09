@@ -3,7 +3,9 @@ import { RedisConstants } from "../constants.js";
 import { LoggerManager } from "../config/index.js";
 import {
   handleFailedLoginUpdates,
+  handleLendedMoneyNotification,
   handleLoginUpdates,
+  handleNewExpenseNotification,
   handleOTP,
   handleProfileUpdate,
   handleSkillAddition,
@@ -24,6 +26,8 @@ export class Subscriber {
     await this.instance.subscribe(RedisConstants.FAILED_LOGIN_NOTIFICATION_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.WELCOME_EMAIL_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.OTP_EMAIL_CHANNEL_NAME);
+    await this.instance.subscribe(RedisConstants.LENDED_MONEY_NOTIFICATION_CHANNEL_NAME);
+    await this.instance.subscribe(RedisConstants.NEW_EXPENSE_NOTIFICATION_CHANNEL_NAME);
     logger.info("Subscribed to all channels successfully.");
   }
 
@@ -80,6 +84,14 @@ export class Subscriber {
 
           case RedisConstants.OTP_EMAIL_CHANNEL_NAME:
             await handleOTP(message);
+            break;
+
+          case RedisConstants.LENDED_MONEY_NOTIFICATION_CHANNEL_NAME:
+            await handleLendedMoneyNotification(message);
+            break;
+
+          case RedisConstants.NEW_EXPENSE_NOTIFICATION_CHANNEL_NAME:
+            await handleNewExpenseNotification(message);
             break;
 
           default:

@@ -244,6 +244,147 @@ export async function handleOTP(message: string): Promise<void> {
   }
 }
 
+export async function handleLendedMoneyNotification(
+  message: string,
+): Promise<void> {
+  const logger = LoggerManager.getInstance();
+
+  try {
+    const payload = JSON.parse(message);
+    const { content } = payload || {};
+    const {
+      email,
+      borrowerName,
+      lenderName,
+      lenderEmail,
+      amount,
+      lentDate,
+      dueDate,
+      notes,
+      supportEmail,
+      subject,
+    } = content || {};
+
+    if (
+      !email ||
+      !borrowerName ||
+      !lenderName ||
+      !lenderEmail ||
+      !amount ||
+      !lentDate ||
+      !supportEmail ||
+      !subject
+    ) {
+      logger.warn(
+        "Received lended money notification message with missing fields:",
+        payload,
+      );
+      return;
+    }
+
+    const template = (
+      await fs.readFile("./templates/lendedMoneyNotifications.html", "utf-8")
+    )
+      .toString()
+      .replaceAll("{{subject}}", subject)
+      .replaceAll("{{borrowerName}}", borrowerName)
+      .replaceAll("{{lenderName}}", lenderName)
+      .replaceAll("{{lenderEmail}}", lenderEmail)
+      .replaceAll("{{amount}}", String(amount))
+      .replaceAll("{{lentDate}}", lentDate)
+      .replaceAll("{{dueDate}}", dueDate || "Not specified")
+      .replaceAll("{{notes}}", notes || "N/A")
+      .replaceAll("{{supportEmail}}", supportEmail);
+
+    const transporter = NodeMailer.getInstance();
+    const mailOptions = {
+      from: `Coding Works <${NodeMailer.SMTPConfig.user}>`,
+      to: email,
+      subject,
+      text: `Hi ${borrowerName}, ${lenderName} (${lenderEmail}) has recorded that you borrowed ₹${amount} on ${lentDate}.`,
+      html: template,
+    };
+
+    await transporter.sendMail(mailOptions);
+    logger.info(
+      `Mail sent successfully to ${email} for lended money notification.`,
+    );
+  } catch (error) {
+    logger.error(
+      "Error occurred while sending lended money notification:",
+      error,
+    );
+  }
+}
+
+export async function handleNewExpenseNotification(
+  message: string,
+): Promise<void> {
+  const logger = LoggerManager.getInstance();
+
+  try {
+    const payload = JSON.parse(message);
+    const { content } = payload || {};
+    const {
+      email,
+      name,
+      todayExpenseCount,
+      totalExpenseSum,
+      date,
+      supportEmail,
+      subject,
+    } = content || {};
+
+    if (
+      !email ||
+      !name ||
+      todayExpenseCount === undefined ||
+      todayExpenseCount === null ||
+      totalExpenseSum === undefined ||
+      totalExpenseSum === null ||
+      !date ||
+      !supportEmail ||
+      !subject
+    ) {
+      logger.warn(
+        "Received new expense notification message with missing fields:",
+        payload,
+      );
+      return;
+    }
+
+    const template = (
+      await fs.readFile("./templates/newExpenseNotification.html", "utf-8")
+    )
+      .toString()
+      .replaceAll("{{subject}}", subject)
+      .replaceAll("{{name}}", name)
+      .replaceAll("{{todayExpenseCount}}", String(todayExpenseCount))
+      .replaceAll("{{totalExpenseSum}}", String(totalExpenseSum))
+      .replaceAll("{{date}}", date)
+      .replaceAll("{{supportEmail}}", supportEmail);
+
+    const transporter = NodeMailer.getInstance();
+    const mailOptions = {
+      from: `Coding Works <${NodeMailer.SMTPConfig.user}>`,
+      to: email,
+      subject,
+      text: `Hi ${name}, today (${date}) you added ${todayExpenseCount} expense(s) worth ₹${totalExpenseSum}.`,
+      html: template,
+    };
+
+    await transporter.sendMail(mailOptions);
+    logger.info(
+      `Mail sent successfully to ${email} for daily new expense notification.`,
+    );
+  } catch (error) {
+    logger.error(
+      "Error occurred while sending new expense notification:",
+      error,
+    );
+  }
+}
+
 export async function handleSkillAddition(message: string) {
   try {
     const skillData = JSON.parse(message);

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>CW Bank Accounts &amp; Cards Report - {{MONTH_NAME}}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 15mm 16mm 15mm;
+    }
+    @media print {
+      body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print { display: none !important; }
+      .page-break { page-break-before: always; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      padding: 24px 30px;
+      color: #0f172a;
+      background-color: #ffffff;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    /* TOP HEADER */
+    .report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2.5px solid #002060;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    .header-branding {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand-logo {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      border-radius: 50%;
+      border: 1px solid #cbd5e1;
+      padding: 2px;
+      background: #ffffff;
+    }
+    .brand-title h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      color: #002060;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .brand-title .tagline {
+      margin: 3px 0 0 0;
+      font-size: 11px;
+      color: #475569;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .header-doc-info {
+      text-align: right;
+    }
+    .doc-badge {
+      display: inline-block;
+      background: #002060;
+      color: #ffffff;
+      padding: 4px 10px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border-radius: 3px;
+      margin-bottom: 6px;
+    }
+    .doc-meta {
+      font-size: 10.5px;
+      color: #334155;
+      line-height: 1.4;
+    }
+
+    /* ACCOUNT HOLDER DETAILS GRID */
+    .account-meta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .meta-item .meta-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #64748b;
+      margin-bottom: 3px;
+      letter-spacing: 0.4px;
+    }
+    .meta-item .meta-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    /* KPI CARDS GRID */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 12px;
+      background: #ffffff;
+      position: relative;
+    }
+    .kpi-card.spend { border-left: 4.5px solid #002060; }
+    .kpi-card.count { border-left: 4.5px solid #0284c7; }
+    .kpi-card.dominant { border-left: 4.5px solid #7c3aed; }
+    .kpi-card.avg { border-left: 4.5px solid #16a34a; }
+
+    .kpi-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 6px;
+      letter-spacing: 0.4px;
+    }
+    .kpi-amount {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+      letter-spacing: -0.3px;
+    }
+    .kpi-subtext {
+      font-size: 9.5px;
+      color: #475569;
+      font-weight: 600;
+    }
+
+    /* SECTION TITLES */
+    .section-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #002060;
+      letter-spacing: 0.5px;
+      border-bottom: 1.5px solid #cbd5e1;
+      padding-bottom: 6px;
+      margin-top: 22px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-title span.badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    /* FORMAL TABLE STYLING */
+    table.formal-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 18px;
+      font-size: 11px;
+    }
+    table.formal-table thead th {
+      background-color: #f1f5f9;
+      color: #002060;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1.5px solid #002060;
+      border-bottom: 1.5px solid #002060;
+      text-transform: uppercase;
+      font-size: 9.5px;
+      letter-spacing: 0.4px;
+    }
+    table.formal-table thead th.num,
+    table.formal-table tbody td.num,
+    table.formal-table tfoot td.num {
+      text-align: right;
+    }
+    table.formal-table tbody td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #1e293b;
+      vertical-align: middle;
+    }
+    table.formal-table tbody tr:nth-child(even) {
+      background-color: #fafbfc;
+    }
+    table.formal-table tfoot td {
+      padding: 9px 10px;
+      font-weight: 800;
+      background-color: #f1f5f9;
+      border-top: 1.5px solid #94a3b8;
+      border-bottom: 1.5px solid #002060;
+      color: #002060;
+    }
+
+    /* PILLS & PROGRESS BARS */
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .pill-purple { background: #f3e8ff; color: #6b21a8; }
+    .pill-orange { background: #ffedd5; color: #c2410c; }
+    .pill-slate { background: #f1f5f9; color: #475569; }
+
+    /* OBSERVATIONS BOX */
+    .observations-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #002060;
+      border-radius: 5px;
+      padding: 12px 16px;
+      margin-top: 20px;
+    }
+    .observations-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #002060;
+      margin-bottom: 6px;
+    }
+    .observations-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 10.5px;
+      color: #334155;
+    }
+    .observations-list li {
+      margin-bottom: 4px;
+    }
+
+    /* FOOTER & AUDIT STAMP */
+    .report-footer {
+      margin-top: 30px;
+      padding-top: 14px;
+      border-top: 1.5px solid #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 9.5px;
+      color: #64748b;
+    }
+    .footer-left {
+      max-width: 72%;
+      line-height: 1.4;
+    }
+    .footer-right {
+      text-align: right;
+    }
+    .stamp-box {
+      border: 1.5px dashed #002060;
+      padding: 6px 12px;
+      border-radius: 4px;
+      display: inline-block;
+      text-align: center;
+      background: #f8fafc;
+    }
+    .stamp-title {
+      font-size: 9px;
+      font-weight: 800;
+      color: #002060;
+      letter-spacing: 0.6px;
+    }
+    .stamp-code {
+      font-size: 8px;
+      color: #475569;
+      font-family: monospace;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- DOCUMENT HEADER -->
+  <header class="report-header">
+    <div class="header-branding">
+      <img src="{{LOGO_URL}}" alt="CW Logo" class="brand-logo" onerror="this.style.display='none'" />
+      <div class="brand-title">
+        <h1>CW Expense Tracker</h1>
+        <p class="tagline">Bank Accounts &amp; Cards Expenditure Intelligence Report</p>
+      </div>
+    </div>
+    <div class="header-doc-info">
+      <div class="doc-badge">Official Audit Statement</div>
+      <div class="doc-meta">
+        <strong>Statement Ref:</strong> {{DOC_REF}}<br />
+        <strong>Statement Period:</strong> {{MONTH_NAME}}<br />
+        <strong>Generated:</strong> {{GENERATED_AT}}
+      </div>
+    </div>
+  </header>
+
+  <!-- ACCOUNT HOLDER METADATA -->
+  <section class="account-meta-box">
+    <div class="meta-item">
+      <div class="meta-label">Account Holder</div>
+      <div class="meta-val">{{USER_NAME}}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Registered Email</div>
+      <div class="meta-val">{{USER_EMAIL}}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Profile / Classification</div>
+      <div class="meta-val">{{EMPLOYMENT_TYPE}}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Report Validity Period</div>
+      <div class="meta-val">{{START_DATE}} - {{END_DATE}}</div>
+    </div>
+  </section>
+
+  <!-- KPI SUMMARY CARDS -->
+  <section class="kpi-grid">
+    <div class="kpi-card spend">
+      <div class="kpi-title">Account / Card Outflow</div>
+      <div class="kpi-amount" style="color: #002060;">₹{{TOTAL_ACCOUNT_SPENT}}</div>
+      <div class="kpi-subtext">Across Saved Accounts &amp; Cards</div>
+    </div>
+    <div class="kpi-card count">
+      <div class="kpi-title">Account / Card Txns</div>
+      <div class="kpi-amount" style="color: #0284c7;">{{TOTAL_ACCOUNT_TXNS}}</div>
+      <div class="kpi-subtext">Tagged Transactions</div>
+    </div>
+    <div class="kpi-card dominant">
+      <div class="kpi-title">Most Used Account / Card</div>
+      <div class="kpi-amount" style="color: #7c3aed; font-size: 14px;">{{DOMINANT_ACCOUNT}}</div>
+      <div class="kpi-subtext">{{DOMINANT_ACCOUNT_PERCENT}}% of Period Spend</div>
+    </div>
+    <div class="kpi-card avg">
+      <div class="kpi-title">Avg Spend Per Txn</div>
+      <div class="kpi-amount" style="color: #16a34a;">₹{{AVG_TXN_SIZE}}</div>
+      <div class="kpi-subtext">Average Ticket Size</div>
+    </div>
+  </section>
+
+  <!-- BANK ACCOUNTS & CARDS BREAKDOWN TABLE -->
+  <section>
+    <div class="section-title">
+      <span>1. Bank Accounts &amp; Cards Breakdown</span>
+      <span class="badge">Share of period spend</span>
+    </div>
+    <table class="formal-table">
+      <thead>
+        <tr>
+          <th style="width: 6%;">#</th>
+          <th style="width: 32%;">Bank / Institution &amp; Number</th>
+          <th style="width: 20%;">Type</th>
+          <th class="num" style="width: 14%;">Transactions</th>
+          <th class="num" style="width: 16%;">Total Outflow (₹)</th>
+          <th class="num" style="width: 12%;">Share (%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ACCOUNT_ROWS}}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3">TOTAL ACCOUNT &amp; CARD EXPENDITURES</td>
+          <td class="num">{{TOTAL_ACCOUNT_TXNS}} Txns</td>
+          <td class="num">₹{{TOTAL_ACCOUNT_SPENT}}</td>
+          <td class="num">{{TOTAL_ACCOUNT_SHARE}}%</td>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+
+  <!-- ITEMIZED EXPENSES LEDGER -->
+  <section>
+    <div class="section-title">
+      <span>2. Itemized Spending Ledger (Bank Accounts &amp; Cards)</span>
+      <span class="badge">{{TOTAL_TXNS}} period records cataloged</span>
+    </div>
+    <table class="formal-table">
+      <thead>
+        <tr>
+          <th style="width: 5%;">#</th>
+          <th style="width: 13%;">Date</th>
+          <th style="width: 24%;">Expense Title</th>
+          <th style="width: 15%;">Category</th>
+          <th style="width: 13%;">Mode</th>
+          <th style="width: 17%;">Account / Card</th>
+          <th class="num" style="width: 13%;">Amount (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{TRANSACTION_ROWS}}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6">TOTAL PERIOD EXPENDITURE</td>
+          <td class="num">₹{{TOTAL_PERIOD_SPENT}}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+
+  <!-- AUDIT OBSERVATIONS -->
+  <section class="observations-box">
+    <div class="observations-title">Bank Accounts &amp; Cards Audit Analytics</div>
+    <ul class="observations-list">
+      {{AUDIT_OBSERVATIONS}}
+    </ul>
+  </section>
+
+  <!-- FOOTER & AUDIT STAMP -->
+  <footer class="report-footer">
+    <div class="footer-left">
+      <strong>Confidential &amp; Proprietary:</strong> This Bank Accounts &amp; Cards Report has been compiled systematically from validated database ledgers. Figures are represented in Indian National Rupees (INR).
+    </div>
+    <div class="footer-right">
+      <div class="stamp-box">
+        <div class="stamp-title">CW AUDIT VERIFIED</div>
+        <div class="stamp-code">{{DOC_REF}}</div>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

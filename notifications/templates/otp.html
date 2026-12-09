@@ -14,11 +14,6 @@
         text-size-adjust: 100%;
         -webkit-text-size-adjust: 100%;
       }
-      table,
-      td {
-        mso-table-lspace: 0pt;
-        mso-table-rspace: 0pt;
-      }
       img {
         -ms-interpolation-mode: bicubic;
         border: 0;
@@ -116,6 +111,15 @@
         text-decoration: none;
       }
     </style>
+    <!--[if mso]>
+      <style>
+        table,
+        td {
+          mso-table-lspace: 0pt;
+          mso-table-rspace: 0pt;
+        }
+      </style>
+    <![endif]-->
   </head>
   <body>
     <div class="wrapper">
@@ -168,7 +172,7 @@
             <p class="user-greeting">Hi {{name}},</p>
 
             <p style="text-align: justify; font-size: medium">
-              We're writing on behalf of <b>JNotifier</b> (a product of Coding
+              We're writing on behalf of <b>Expense Manager</b> (a product of Coding
               Works) to inform you that we've received a request to send an OTP
               to your registered email address.So, therefore we've sent an OTP
               to you, please enter it to verify your identity.

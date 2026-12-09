@@ -44,3 +44,23 @@ export const disableAuthenticatorApi = async () => {
   const response = await axiosInstance.post("/users/2fa/authenticator/disable");
   return response.data;
 };
+
+export const getPaymentAccountPublicKeyApi = async () => {
+  const response = await axiosInstance.get("/user-payment-accounts/public-key");
+  return response.data;
+};
+
+export const getUserPaymentAccountsApi = async () => {
+  const response = await axiosInstance.get("/user-payment-accounts");
+  return response.data;
+};
+
+export const createUserPaymentAccountApi = async (data) => {
+  const response = await axiosInstance.post("/user-payment-accounts", data);
+  return response.data;
+};
+
+export const deleteUserPaymentAccountApi = async (id) => {
+  const response = await axiosInstance.delete(`/user-payment-accounts/${id}`);
+  return response.data;
+};

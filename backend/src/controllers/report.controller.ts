@@ -40,7 +40,8 @@ export class ReportController {
       if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
 
       const month = (req.query.month as string) || undefined;
-      const { html } = await PdfReportService.generateRenderedHtml(userId, month);
+      const budgetId = (req.query.budgetId as string) || undefined;
+      const { html } = await PdfReportService.generateRenderedHtml(userId, month, budgetId);
 
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(html);
@@ -58,10 +59,11 @@ export class ReportController {
       if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
 
       const month = (req.query.month as string) || undefined;
+      const budgetId = (req.query.budgetId as string) || undefined;
       const isDownload = req.query.download === "true";
       const disposition = isDownload ? "attachment" : "inline";
 
-      const result = await PdfReportService.generatePdfBuffer(userId, month);
+      const result = await PdfReportService.generatePdfBuffer(userId, month, budgetId);
 
       res.setHeader("Content-Type", result.mimeType || "application/pdf");
       res.setHeader("Content-Disposition", `${disposition}; filename="${result.filename}"`);
@@ -98,7 +100,8 @@ export class ReportController {
       if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
 
       const month = (req.query.month as string) || undefined;
-      const { html } = await PdfReportService.generatePaymentModesRenderedHtml(userId, month);
+      const budgetId = (req.query.budgetId as string) || undefined;
+      const { html } = await PdfReportService.generatePaymentModesRenderedHtml(userId, month, budgetId);
 
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(html);
@@ -116,10 +119,54 @@ export class ReportController {
       if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
 
       const month = (req.query.month as string) || undefined;
+      const budgetId = (req.query.budgetId as string) || undefined;
       const isDownload = req.query.download === "true";
       const disposition = isDownload ? "attachment" : "inline";
 
-      const result = await PdfReportService.generatePaymentModesPdfBuffer(userId, month);
+      const result = await PdfReportService.generatePaymentModesPdfBuffer(userId, month, budgetId);
+
+      res.setHeader("Content-Type", result.mimeType || "application/pdf");
+      res.setHeader("Content-Disposition", `${disposition}; filename="${result.filename}"`);
+      res.setHeader("Content-Length", result.buffer.length);
+      return res.end(result.buffer);
+    } catch (err) {
+      return res.status(500).json({ status: "error", message: (err as Error).message });
+    }
+  }
+
+  /**
+   * Generates and returns rendered HTML preview for Bank Accounts & Cards report
+   */
+  public static async getBankAccountsPreview(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
+
+      const month = (req.query.month as string) || undefined;
+      const budgetId = (req.query.budgetId as string) || undefined;
+      const { html } = await PdfReportService.generateBankAccountsRenderedHtml(userId, month, budgetId);
+
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.send(html);
+    } catch (err) {
+      return res.status(500).json({ status: "error", message: (err as Error).message });
+    }
+  }
+
+  /**
+   * Generates and streams PDF download for Bank Accounts & Cards report
+   */
+  public static async downloadBankAccountsPdf(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
+
+      const month = (req.query.month as string) || undefined;
+      const budgetId = (req.query.budgetId as string) || undefined;
+      const isDownload = req.query.download === "true";
+      const disposition = isDownload ? "attachment" : "inline";
+
+      const result = await PdfReportService.generateBankAccountsPdfBuffer(userId, month, budgetId);
 
       res.setHeader("Content-Type", result.mimeType || "application/pdf");
       res.setHeader("Content-Disposition", `${disposition}; filename="${result.filename}"`);

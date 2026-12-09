@@ -10,6 +10,8 @@ import {
   MenuItem,
   Autocomplete,
   Alert,
+  Divider,
+  useTheme,
 } from '@mui/material';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import EditIcon from '@mui/icons-material/Edit';
@@ -20,8 +22,16 @@ import PaperComponent from '../core/PaperComponent';
 import FileUploaderV2 from '../core/FileUploaderV2';
 import AppDialogTitle from '../core/AppDialogTitle';
 import OptionCard from '../core/OptionCard';
+import useAppCss from '../../hooks/useAppCss';
+import Notes from '../core/Notes';
 
 const PAYMENT_MODES = ['Cash', 'UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Bank Transfer'];
+
+const ACCOUNT_TYPE_LABELS = {
+  bank_account: 'Bank Account',
+  credit_prepaid_card: 'Credit / Prepaid Card',
+  debit_card: 'Debit Card',
+};
 
 const CreateExpenseDialog = ({
   open,
@@ -31,6 +41,7 @@ const CreateExpenseDialog = ({
   formData,
   errors,
   categories = [],
+  paymentAccounts = [],
   billFile,
   setBillFile,
   setIsBillReady,
@@ -39,8 +50,12 @@ const CreateExpenseDialog = ({
   handleKeyDownNumber,
   onSubmit,
 }) => {
+  const theme = useTheme();
   const activeCategories = categories.filter((c) => c.active_flag && !c.delete_flag);
   const selectedCategory = activeCategories.find((c) => String(c.id) === String(formData.category_id)) || null;
+  const selectedPaymentAccount =
+    paymentAccounts.find((acc) => String(acc.id) === String(formData.payment_account_id)) || null;
+  const { RequiredFieldCss } = useAppCss();
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperComponent={PaperComponent}>
@@ -64,7 +79,7 @@ const CreateExpenseDialog = ({
           <Box display="flex" flexDirection="column" gap={2}>
             {/* Expense Name */}
             <TextField
-              label="Expense Name *"
+              label="Expense Name"
               type="text"
               fullWidth
               required
@@ -73,11 +88,29 @@ const CreateExpenseDialog = ({
               error={Boolean(errors.name)}
               helperText={errors.name || '3–100 chars (letters, numbers, (), etc.)'}
               inputProps={{ minLength: 3, maxLength: 100 }}
+              sx={RequiredFieldCss}
+            />
+
+            {/* Expense Short Description (Optional) */}
+            <TextField
+              label="Expense Short Description (Optional)"
+              type="text"
+              fullWidth
+              multiline
+              rows={2}
+              value={formData.short_description || ''}
+              onChange={handleChange('short_description')}
+              error={Boolean(errors.short_description)}
+              helperText={
+                errors.short_description ||
+                `${(formData.short_description || '').length}/250 chars (allowed: , - / ( ) . _ & ₹ # *)`
+              }
+              inputProps={{ maxLength: 250 }}
             />
 
             {/* Expense Amount */}
             <TextField
-              label="Expense Amount (₹) *"
+              label="Expense Amount (₹)"
               type="number"
               fullWidth
               required
@@ -86,18 +119,20 @@ const CreateExpenseDialog = ({
               onKeyDown={handleKeyDownNumber}
               error={Boolean(errors.amount)}
               helperText={errors.amount || 'Numbers only, no scientific notation'}
+              sx={RequiredFieldCss}
             />
 
             {/* Payment Mode Selection */}
             <TextField
               select
-              label="Payment Mode *"
+              label="Payment Mode"
               fullWidth
               required
               value={formData.payment_mode || 'Cash'}
               onChange={handleChange('payment_mode')}
               error={Boolean(errors.payment_mode)}
               helperText={errors.payment_mode || 'Choose how this expense was paid'}
+              sx={RequiredFieldCss}
             >
               {PAYMENT_MODES.map((mode) => (
                 <MenuItem key={mode} value={mode}>
@@ -106,33 +141,73 @@ const CreateExpenseDialog = ({
               ))}
             </TextField>
 
+            {/* Bank Account / Card (Optional) */}
+            <Autocomplete
+              options={paymentAccounts}
+              getOptionLabel={(option) =>
+                `${option.bank_name} (${option.account_number}) — ${ACCOUNT_TYPE_LABELS[option.type] || option.type}`
+              }
+              isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
+              value={selectedPaymentAccount}
+              onChange={(event, newValue) => {
+                handleChange('payment_account_id')({
+                  target: { value: newValue ? String(newValue.id) : '' },
+                });
+              }}
+              noOptionsText="No bank accounts or cards"
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Bank Account / Card (Optional)"
+                  error={Boolean(errors.payment_account_id)}
+                  helperText={errors.payment_account_id || 'Select from your saved bank accounts or cards'}
+                />
+              )}
+            />
+
+            {/* Transaction Number / UPI Reference No. (Optional) */}
+            <TextField
+              label="Transaction Number / UPI Reference No. (Optional)"
+              type="text"
+              fullWidth
+              value={formData.transaction_ref_no || ''}
+              onChange={handleChange('transaction_ref_no')}
+              error={Boolean(errors.transaction_ref_no)}
+              helperText={
+                errors.transaction_ref_no || 'Optional transaction ID or UPI reference number (max 100 chars)'
+              }
+              inputProps={{ maxLength: 100 }}
+            />
+
             {/* Credit Card Spend Alert */}
             {formData.payment_mode === 'Credit Card' && (
               <Alert severity="info" sx={{ borderRadius: 2 }}>
                 <Typography variant="caption" display="block">
                   <strong>Credit Card Spend:</strong> This expense does not immediately deduct from your allocated budget
-                  cash flow. It accumulates as <strong>pending credit card dues</strong> for next month.
+                  cash flow. It sums up into your <strong>pending credit card dues</strong> until settled by a Credit Card Bill Payment.
                 </Typography>
               </Alert>
             )}
 
             {/* Credit Card Bill Payment Option Card */}
-            <OptionCard
-              checked={Boolean(formData.is_cc_payment)}
-              onClick={() =>
-                handleChange('is_cc_payment')({
-                  target: { type: 'checkbox', checked: !formData.is_cc_payment },
-                })
-              }
-              label="This is a Credit Card Bill Payment (Settles pending CC dues)"
-              sx={{ width: '100%', py: 1 }}
-            />
+            {formData.payment_mode !== 'Credit Card' && (
+              <OptionCard
+                checked={Boolean(formData.is_cc_payment)}
+                onClick={() =>
+                  handleChange('is_cc_payment')({
+                    target: { type: 'checkbox', checked: !formData.is_cc_payment },
+                  })
+                }
+                label="This is a Credit Card Bill Payment (Settles pending CC dues)"
+                sx={{ width: '100%', py: 1 }}
+              />
+            )}
 
-            {formData.is_cc_payment && (
+            {formData.is_cc_payment && formData.payment_mode !== 'Credit Card' && (
               <Alert severity="success" sx={{ borderRadius: 2 }}>
                 <Typography variant="caption" display="block">
-                  <strong>Bill Settlement:</strong> This expense will deduct from your active budget and wipe out all
-                  unsettled Credit Card expenses.
+                  <strong>Bill Settlement:</strong> This expense will deduct from your active budget and clear all
+                  unsettled Credit Card dues if the expense amount equals your total pending Credit Card dues.
                 </Typography>
               </Alert>
             )}
@@ -155,13 +230,14 @@ const CreateExpenseDialog = ({
             {/* Expense Type (Fixed vs Variable) */}
             <TextField
               select
-              label="Expense Type *"
+              label="Expense Type"
               fullWidth
               required
               value={formData.type}
               onChange={handleChange('type')}
               error={Boolean(errors.type)}
               helperText={errors.type}
+              sx={RequiredFieldCss}
             >
               <MenuItem value="Fixed">Fixed Expense</MenuItem>
               <MenuItem value="Variable">Variable Expense</MenuItem>
@@ -189,9 +265,11 @@ const CreateExpenseDialog = ({
                 <Typography variant="caption" color="text.secondary" fontWeight={600} display="block">
                   Currently Attached Receipt:
                 </Typography>
+
                 <Typography variant="body2" fontWeight={700} color="primary.main">
                   {editingExpense.bill_original_name || 'Existing Receipt File'}
                 </Typography>
+
                 <Typography variant="caption" color="text.secondary">
                   Upload a new file below if you wish to replace it.
                 </Typography>
@@ -239,12 +317,17 @@ const CreateExpenseDialog = ({
               />
             )}
           </Box>
+
+          <Divider />
+
+          <Notes note="All the fields marked with asterisk (*) are mandatory." noteColor={theme.palette.secondary.main} />
         </DialogContent>
 
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={onClose} variant="outlined" color="secondary">
             Cancel
           </Button>
+
           <Button type="submit" variant="contained" color="primary">
             {isEdit ? 'Update Expense' : 'Save Expense'}
           </Button>

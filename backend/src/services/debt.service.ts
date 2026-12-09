@@ -1,8 +1,12 @@
-import { Debt, DebtSettlement, Expense, Category, Budget, BudgetInflow } from '../db/models';
+import { Debt, DebtSettlement, Expense, Category, Budget, BudgetInflow, User, Contact } from '../db/models';
 import { sequelize } from '../config/database.config';
 import { CaptchaValidationService } from './captchaValidation.service';
+import { PubSubService } from './pubsub.service';
+import { logger } from '../config/logger.config';
 import { Op } from 'sequelize';
 import dayjs from 'dayjs';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class DebtService {
   public static async createDebt(userId: number, data: any) {
@@ -29,6 +33,62 @@ export class DebtService {
       status: 'PENDING',
       notes: data.notes ? String(data.notes).trim() : null,
     });
+
+    if (debt.type === 'LENT') {
+      try {
+        let borrowerEmail: string | null = null;
+        const rawEmail = data.email ? String(data.email).trim() : '';
+
+        if (rawEmail && EMAIL_REGEX.test(rawEmail)) {
+          borrowerEmail = rawEmail;
+        } else if (debt.contact_info && EMAIL_REGEX.test(debt.contact_info)) {
+          borrowerEmail = debt.contact_info;
+        } else {
+          const contactFilters: any[] = [{ name: debt.person_name }];
+          if (debt.contact_info) {
+            contactFilters.unshift({ phone: debt.contact_info });
+          }
+
+          const matchedContact = await Contact.findOne({
+            where: {
+              user_id: userId,
+              [Op.or]: contactFilters,
+            },
+            attributes: ['email'],
+          });
+
+          if (matchedContact?.email && EMAIL_REGEX.test(matchedContact.email.trim())) {
+            borrowerEmail = matchedContact.email.trim();
+          }
+        }
+
+        if (borrowerEmail) {
+          const lender = await User.findByPk(userId, {
+            attributes: ['id', 'name', 'email'],
+          });
+
+          const formattedAmount = initialAmount.toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          });
+
+          await PubSubService.publishLendedMoneyNotification({
+            email: borrowerEmail,
+            borrowerName: debt.person_name,
+            lenderName: lender?.name || 'Expense Manager User',
+            lenderEmail: lender?.email || 'N/A',
+            amount: formattedAmount,
+            lentDate: dayjs(debt.lent_date).format('DD MMM YYYY'),
+            dueDate: debt.due_date ? dayjs(debt.due_date).format('DD MMM YYYY') : 'Not specified',
+            notes: debt.notes || 'N/A',
+            supportEmail: 'mailto:support@codingworks.in',
+            subject: `Money Lent Notification: ₹${formattedAmount} from ${lender?.name || 'Expense Manager'}`,
+          });
+        }
+      } catch (notifyErr) {
+        logger.warn(`Failed to dispatch lended money notification for debt ${debt.id}: ${(notifyErr as Error).message}`);
+      }
+    }
 
     return debt;
   }

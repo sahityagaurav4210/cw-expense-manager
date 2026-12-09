@@ -111,6 +111,23 @@ export class ExpenseController {
     }
   }
 
+  public static async getById(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ status: "error", message: "Unauthorized" });
+
+      const expenseId = parseInt(req.params.id, 10);
+      if (Number.isNaN(expenseId) || expenseId <= 0) {
+        return res.status(400).json({ status: "error", message: "Invalid expense ID." });
+      }
+
+      const expense = await ExpenseService.getExpenseById(userId, expenseId);
+      return res.status(200).json({ status: "success", data: expense });
+    } catch (err) {
+      return res.status(404).json({ status: "error", message: (err as Error).message });
+    }
+  }
+
   public static async downloadBill(req: AuthenticatedRequest, res: Response) {
     try {
       const userId = req.user?.id;

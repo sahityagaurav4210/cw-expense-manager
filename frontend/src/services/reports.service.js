@@ -7,8 +7,10 @@ export const getExpenditureSummaryApi = async (params = {}) => {
   return response.data;
 };
 
-export const getStatementPreviewApi = async (month) => {
-  const params = month ? { month } : {};
+export const getStatementPreviewApi = async (month, budgetId) => {
+  const params = {};
+  if (budgetId) params.budgetId = budgetId;
+  else if (month) params.month = month;
   const response = await axiosInstance.get("/reports/statement/preview", {
     params,
     responseType: "text",
@@ -16,8 +18,10 @@ export const getStatementPreviewApi = async (month) => {
   return response.data;
 };
 
-export const downloadStatementPdfApi = async (month) => {
-  const params = month ? { month, download: "true" } : { download: "true" };
+export const downloadStatementPdfApi = async (month, budgetId) => {
+  const params = { download: "true" };
+  if (budgetId) params.budgetId = budgetId;
+  else if (month) params.month = month;
   const response = await axiosInstance.get("/reports/statement/download", {
     params,
     responseType: "blob",
@@ -33,8 +37,10 @@ export const getPaymentModesSummaryApi = async (month) => {
   return response.data;
 };
 
-export const getPaymentModesPreviewApi = async (month) => {
-  const params = month ? { month } : {};
+export const getPaymentModesPreviewApi = async (month, budgetId) => {
+  const params = {};
+  if (budgetId) params.budgetId = budgetId;
+  else if (month) params.month = month;
   const response = await axiosInstance.get("/reports/payment-modes/preview", {
     params,
     responseType: "text",
@@ -42,9 +48,33 @@ export const getPaymentModesPreviewApi = async (month) => {
   return response.data;
 };
 
-export const downloadPaymentModesPdfApi = async (month) => {
-  const params = month ? { month, download: "true" } : { download: "true" };
+export const downloadPaymentModesPdfApi = async (month, budgetId) => {
+  const params = { download: "true" };
+  if (budgetId) params.budgetId = budgetId;
+  else if (month) params.month = month;
   const response = await axiosInstance.get("/reports/payment-modes/download", {
+    params,
+    responseType: "blob",
+  });
+  return response;
+};
+
+export const getBankAccountsPreviewApi = async (month, budgetId) => {
+  const params = {};
+  if (budgetId) params.budgetId = budgetId;
+  else if (month) params.month = month;
+  const response = await axiosInstance.get("/reports/bank-accounts/preview", {
+    params,
+    responseType: "text",
+  });
+  return response.data;
+};
+
+export const downloadBankAccountsPdfApi = async (month, budgetId) => {
+  const params = { download: "true" };
+  if (budgetId) params.budgetId = budgetId;
+  else if (month) params.month = month;
+  const response = await axiosInstance.get("/reports/bank-accounts/download", {
     params,
     responseType: "blob",
   });

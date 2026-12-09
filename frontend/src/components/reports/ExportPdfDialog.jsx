@@ -24,7 +24,13 @@ import { useExportPdfReport } from "../../hooks/useExportPdfReport";
  * Allows user to choose a target month via Autocomplete and previews the rendered template,
  * while initiating genuine PDF generation and binary download from the backend.
  */
-const ExportPdfDialog = ({ open, onClose, initialMonth = null }) => {
+const ExportPdfDialog = ({
+  open,
+  onClose,
+  initialMonth = null,
+  budgetOptions = null,
+  initialBudgetId = null,
+}) => {
   const {
     monthOptions,
     selectedOption,
@@ -33,7 +39,7 @@ const ExportPdfDialog = ({ open, onClose, initialMonth = null }) => {
     downloading,
     handleDownloadPdf,
     htmlReport,
-  } = useExportPdfReport(open, initialMonth);
+  } = useExportPdfReport(open, initialMonth, budgetOptions, initialBudgetId);
 
   return (
     <Dialog

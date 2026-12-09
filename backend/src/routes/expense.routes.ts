@@ -14,6 +14,7 @@ router.get("/bulk-template", ExpenseController.downloadBulkTemplate);
 router.get("/", authMiddleware, ExpenseController.getAll);
 router.post("/paginate", authMiddleware, ExpenseController.paginate);
 router.get("/:id/bill", authMiddleware, ExpenseController.downloadBill);
+router.get("/:id", authMiddleware, ExpenseController.getById);
 router.post("/:id/bill", authMiddleware, uploadBill.single("bill"), ExpenseController.uploadBill);
 router.put("/:id", authMiddleware, uploadBill.single("bill"), ExpenseController.update);
 router.patch("/:id", authMiddleware, uploadBill.single("bill"), ExpenseController.update);

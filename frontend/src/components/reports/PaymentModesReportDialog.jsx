@@ -50,37 +50,61 @@ const generateMonthOptions = () => {
  * Allows user to choose a target month via Autocomplete and previews the rendered All Payment Mode Report,
  * with PDF generation and binary download from the backend.
  */
-const PaymentModesReportDialog = ({ open, onClose, initialMonth = null }) => {
+const PaymentModesReportDialog = ({
+  open,
+  onClose,
+  initialMonth = null,
+  budgetOptions = null,
+  initialBudgetId = null,
+}) => {
   const { showAlert } = useUI();
-  const monthOptions = useMemo(() => generateMonthOptions(), []);
+  const defaultMonthOptions = useMemo(() => generateMonthOptions(), []);
+  const hasBudgetOptions = Array.isArray(budgetOptions) && budgetOptions.length > 0;
+  const monthOptions = hasBudgetOptions ? budgetOptions : defaultMonthOptions;
 
   const defaultOption = useMemo(() => {
+    if (hasBudgetOptions) {
+      if (initialBudgetId) {
+        const match = monthOptions.find((o) => o.value === initialBudgetId);
+        if (match) return match;
+      }
+      return monthOptions.find((o) => o.isCurrent) || monthOptions[0];
+    }
     if (initialMonth) {
       const match = monthOptions.find((o) => o.value === initialMonth);
       if (match) return match;
     }
     return monthOptions.find((o) => o.isCurrent) || monthOptions[6];
-  }, [monthOptions, initialMonth]);
+  }, [monthOptions, initialMonth, initialBudgetId, hasBudgetOptions]);
 
   const [selectedOption, setSelectedOption] = useState(defaultOption);
 
   useEffect(() => {
-    if (open && initialMonth) {
-      const match = monthOptions.find((o) => o.value === initialMonth);
-      if (match) {
-        setSelectedOption(match);
+    if (open) {
+      const targetKey = hasBudgetOptions ? initialBudgetId : initialMonth;
+      if (targetKey) {
+        const match = monthOptions.find((o) => o.value === targetKey);
+        if (match) {
+          setSelectedOption(match);
+          return;
+        }
+      }
+      if (defaultOption) {
+        setSelectedOption(defaultOption);
       }
     }
-  }, [open, initialMonth, monthOptions]);
+  }, [open, initialMonth, initialBudgetId, hasBudgetOptions, monthOptions, defaultOption]);
   const [htmlReport, setHtmlReport] = useState('');
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const fetchPreview = useCallback(
-    async (monthKey) => {
+    async (selectedKey) => {
       setLoading(true);
       try {
-        const html = await getPaymentModesPreviewApi(monthKey);
+        const html = hasBudgetOptions
+          ? await getPaymentModesPreviewApi(undefined, selectedKey)
+          : await getPaymentModesPreviewApi(selectedKey);
         setHtmlReport(html);
       } catch (err) {
         showAlert(
@@ -91,7 +115,7 @@ const PaymentModesReportDialog = ({ open, onClose, initialMonth = null }) => {
         setLoading(false);
       }
     },
-    [showAlert],
+    [showAlert, hasBudgetOptions],
   );
 
   useEffect(() => {
@@ -110,7 +134,9 @@ const PaymentModesReportDialog = ({ open, onClose, initialMonth = null }) => {
     if (!selectedOption?.value || downloading) return;
     setDownloading(true);
     try {
-      const response = await downloadPaymentModesPdfApi(selectedOption.value);
+      const response = hasBudgetOptions
+        ? await downloadPaymentModesPdfApi(undefined, selectedOption.value)
+        : await downloadPaymentModesPdfApi(selectedOption.value);
       const blob = new Blob([response.data], {
         type: response.headers['content-type'] || 'application/pdf',
       });

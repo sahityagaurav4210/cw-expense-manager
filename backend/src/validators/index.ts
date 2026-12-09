@@ -206,12 +206,35 @@ export const expenseSchema = Joi.object({
         "Expense name can contain only letters, numbers, spaces, dash, underscore, forward slash, and parentheses.",
     }),
   amount: Joi.number().positive().invalid(NaN).required(),
+  short_description: Joi.string()
+    .trim()
+    .max(250)
+    .pattern(/^[a-zA-Z0-9\s,\-/()._&₹#*]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.max": "Short description cannot exceed 250 characters.",
+      "string.pattern.base":
+        "Short description can only contain letters, numbers, spaces, and , - / ( ) . _ & ₹ # *.",
+    }),
   category_id: Joi.alternatives().try(Joi.number().integer(), Joi.string().allow("", null)).optional(),
   type: Joi.string().valid("Fixed", "Variable").required(),
   expense_date: Joi.string()
     .pattern(/^\d{4}-\d{2}-\d{2}$/)
     .allow("", null),
   payment_mode: Joi.string().allow("", null).optional(),
+  payment_account_id: Joi.alternatives().try(Joi.number().integer().positive(), Joi.string().allow("", null)).optional(),
+  transaction_ref_no: Joi.string()
+    .trim()
+    .max(100)
+    .pattern(/^[a-zA-Z0-9\s\-_\/]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.max": "Transaction / UPI reference number cannot exceed 100 characters.",
+      "string.pattern.base":
+        "Transaction / UPI reference number can only contain letters, numbers, spaces, -, _, and /.",
+    }),
   is_settled: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
   is_cc_payment: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
   remove_bill: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
@@ -236,6 +259,17 @@ export const updateExpenseSchema = Joi.object({
         "Expense name can contain only letters, numbers, spaces, dash, underscore, forward slash, and parentheses.",
     }),
   amount: Joi.number().positive().invalid(NaN).optional(),
+  short_description: Joi.string()
+    .trim()
+    .max(250)
+    .pattern(/^[a-zA-Z0-9\s,\-/()._&₹#*]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.max": "Short description cannot exceed 250 characters.",
+      "string.pattern.base":
+        "Short description can only contain letters, numbers, spaces, and , - / ( ) . _ & ₹ # *.",
+    }),
   category_id: Joi.alternatives().try(Joi.number().integer(), Joi.string().allow("", null)).optional(),
   type: Joi.string().valid("Fixed", "Variable").optional(),
   expense_date: Joi.string()
@@ -243,6 +277,18 @@ export const updateExpenseSchema = Joi.object({
     .allow("", null)
     .optional(),
   payment_mode: Joi.string().allow("", null).optional(),
+  payment_account_id: Joi.alternatives().try(Joi.number().integer().positive(), Joi.string().allow("", null)).optional(),
+  transaction_ref_no: Joi.string()
+    .trim()
+    .max(100)
+    .pattern(/^[a-zA-Z0-9\s\-_\/]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.max": "Transaction / UPI reference number cannot exceed 100 characters.",
+      "string.pattern.base":
+        "Transaction / UPI reference number can only contain letters, numbers, spaces, -, _, and /.",
+    }),
   is_settled: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
   is_cc_payment: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
   remove_bill: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
@@ -434,5 +480,64 @@ export const contactSchema = Joi.object({
   notes: Joi.string().trim().max(255).allow("", null).optional(),
   is_favorite: Joi.alternatives().try(Joi.boolean(), Joi.string()).optional(),
   captchaText: Joi.string().optional(),
+  captchaId: Joi.alternatives().try(Joi.number(), Joi.string()).allow("", null).optional(),
+}).unknown(true);
+
+const isValidLuhn = (cardNumber: string): boolean => {
+  const digits = String(cardNumber || "").replace(/\D/g, "");
+  if (digits.length < 13 || digits.length > 19) return false;
+
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let digit = parseInt(digits[i], 10);
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+};
+
+export const validatePaymentAccountNumber = (
+  type: string,
+  accountNumber: string
+): string | null => {
+  const rawNumber = String(accountNumber || "").replace(/\s+/g, "");
+  if (type === "credit_prepaid_card" || type === "debit_card") {
+    if (!/^\d{13,19}$/.test(rawNumber)) {
+      return "Card number must be 13 to 19 digits.";
+    }
+    if (!isValidLuhn(rawNumber)) {
+      return "Invalid card number.";
+    }
+  } else if (type === "bank_account") {
+    if (!/^\d{9,18}$/.test(rawNumber)) {
+      return "Bank account number must be 9 to 18 digits.";
+    }
+  }
+  return null;
+};
+
+export const userPaymentAccountSchema = Joi.object({
+  bank_name: Joi.string().trim().min(2).max(100).required().messages({
+    "string.empty": "Bank name is required.",
+    "string.min": "Bank name must be at least 2 characters.",
+    "string.max": "Bank name cannot exceed 100 characters.",
+  }),
+  encrypted_account_number: Joi.string().trim().min(10).required().messages({
+    "string.empty": "Encrypted account or card number is required.",
+    "any.required": "Encrypted account or card number is required.",
+  }),
+  type: Joi.string().valid("bank_account", "credit_prepaid_card", "debit_card").required().messages({
+    "any.only": "Type must be bank_account, credit_prepaid_card, or debit_card.",
+    "any.required": "Type is required.",
+  }),
+  captchaText: Joi.string().required().messages({
+    "string.empty": "CAPTCHA text is required.",
+    "any.required": "CAPTCHA text is required.",
+  }),
   captchaId: Joi.alternatives().try(Joi.number(), Joi.string()).allow("", null).optional(),
 }).unknown(true);

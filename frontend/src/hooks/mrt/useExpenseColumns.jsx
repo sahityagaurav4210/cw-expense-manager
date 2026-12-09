@@ -17,17 +17,19 @@ import EditIcon from '@mui/icons-material/Edit';
 import DownloadIcon from '@mui/icons-material/Download';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import dayjs from 'dayjs';
 import { downloadExpenseBillApi, uploadExpenseBillApi } from '../../services/expense.service';
 import PDFViewer from '../../components/core/PDFViewer';
 import FileUploaderV2 from '../../components/core/FileUploaderV2';
 import AppDialogTitle from '../../components/core/AppDialogTitle';
+import NotApplicableChip from '../../components/core/NotApplicableChip';
 import { useUI } from '../../context/UIContext';
 
 export const expenseDefaultSorting = [{ id: 'id', desc: true }];
 
-export const useExpenseColumns = ({ onEdit, onDelete, onViewBill, onBillUploaded }) => {
+export const useExpenseColumns = ({ onView, onEdit, onDelete, onViewBill, onBillUploaded }) => {
   const { showAlert } = useUI();
   const [activePdf, setActivePdf] = useState(null);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -210,6 +212,43 @@ export const useExpenseColumns = ({ onEdit, onDelete, onViewBill, onBillUploaded
         },
       },
       {
+        accessorKey: 'UserPaymentAccount.account_number',
+        header: 'Bank Account / Card No.',
+        size: 200,
+        Cell: ({ row }) => {
+          const account = row.original.UserPaymentAccount;
+          if (!account) {
+            return <NotApplicableChip />;
+          }
+          return (
+            <Box display="flex" flexDirection="column">
+              <Typography variant="body2" fontWeight={600}>
+                {account.bank_name}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {account.account_number}
+              </Typography>
+            </Box>
+          );
+        },
+      },
+      {
+        accessorKey: 'transaction_ref_no',
+        header: 'Transaction / UPI Ref No.',
+        size: 190,
+        Cell: ({ row }) => {
+          const refNo = row.original.transaction_ref_no;
+          if (!refNo) {
+            return <NotApplicableChip />;
+          }
+          return (
+            <Typography variant="body2" fontWeight={600} sx={{ wordBreak: 'break-all' }}>
+              {refNo}
+            </Typography>
+          );
+        },
+      },
+      {
         accessorKey: 'expense_date',
         header: 'Expense Date',
         size: 130,
@@ -225,6 +264,14 @@ export const useExpenseColumns = ({ onEdit, onDelete, onViewBill, onBillUploaded
         size: 180,
         Cell: ({ row }) => (
           <Box display="flex" alignItems="center" gap={0.5}>
+            {onView && (
+              <Tooltip title="View Expense Details">
+                <IconButton size="small" color="info" onClick={() => onView(row.original)}>
+                  <InfoOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+
             {onEdit && (
               <Tooltip title="Edit Expense">
                 <IconButton size="small" color="primary" onClick={() => onEdit(row.original)}>
@@ -382,6 +429,6 @@ export const useExpenseColumns = ({ onEdit, onDelete, onViewBill, onBillUploaded
         ),
       },
     ],
-    [onEdit, onDelete, activePdf, pdfLoading, uploadDialog],
+    [onView, onEdit, onDelete, activePdf, pdfLoading, uploadDialog],
   );
 };

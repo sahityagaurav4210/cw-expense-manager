@@ -10,7 +10,7 @@ dayjs.extend(isBetween);
 export const useBudget = () => {
   const { showAlert } = useUI();
   const [budgets, setBudgets] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState({
     amount: "",
     from_date: dayjs().startOf("month").format("YYYY-MM-DD"),

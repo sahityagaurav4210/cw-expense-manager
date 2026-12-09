@@ -24,6 +24,8 @@ import { useExpenseColumns, expenseDefaultSorting } from '../../hooks/mrt/useExp
 import ConfirmationDialog from '../../components/core/ConfirmationDialog';
 import CreateExpenseDialog from '../../components/dialog/CreateExpenseDialog';
 import BulkExpenseDialog from '../../components/dialog/BulkExpenseDialog';
+import ViewExpenseDialog from '../../components/dialog/ViewExpenseDialog';
+import { useViewExpenseDialog } from '../../hooks/dialog/useViewExpenseDialog';
 import useAppCss from '../../hooks/css/useAppCss';
 
 const ExpenseManager = () => {
@@ -31,6 +33,7 @@ const ExpenseManager = () => {
   const {
     expenses,
     categories,
+    paymentAccounts,
     loading,
     // Pagination & MRT state
     pagination,
@@ -93,8 +96,10 @@ const ExpenseManager = () => {
   } = useExpense();
 
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const viewDialog = useViewExpenseDialog();
 
   const columns = useExpenseColumns({
+    onView: viewDialog.handleOpen,
     onEdit: handleOpenEditModal,
     onDelete: requestDeleteConfirmation,
     onBillUploaded: fetchData,
@@ -280,6 +285,7 @@ const ExpenseManager = () => {
           formData={formData}
           errors={errors}
           categories={categories}
+          paymentAccounts={paymentAccounts}
           billFile={billFile}
           setBillFile={setBillFile}
           setIsBillReady={setIsBillReady}
@@ -308,6 +314,14 @@ const ExpenseManager = () => {
           handleBulkCaptchaChange={handleBulkCaptchaChange}
           handleDownloadBulkTemplate={handleDownloadBulkTemplate}
           onSubmit={requestBulkCreateConfirmation}
+        />
+
+        {/* View Single Expense Details Dialog */}
+        <ViewExpenseDialog
+          open={viewDialog.open}
+          expense={viewDialog.expense}
+          loading={viewDialog.loading}
+          onClose={viewDialog.handleClose}
         />
 
         {/* Confirmation Dialog */}
