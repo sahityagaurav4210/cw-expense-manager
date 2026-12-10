@@ -8,7 +8,7 @@ export const useDashboard = () => {
   const [selectedBudgetId, setSelectedBudgetId] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(dayjs().format("YYYY-MM"));
   const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const fetchMetrics = useCallback(
     async (budgetIdParam, monthParam) => {

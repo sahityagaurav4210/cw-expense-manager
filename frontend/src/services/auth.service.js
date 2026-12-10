@@ -29,6 +29,16 @@ export const logoutUserApi = async () => {
   return response.data;
 };
 
+export const getActiveSessionsApi = async () => {
+  const response = await axiosInstance.get("/auth/sessions");
+  return response.data;
+};
+
+export const revokeActiveSessionApi = async (sessionId) => {
+  const response = await axiosInstance.delete(`/auth/sessions/${encodeURIComponent(sessionId)}`);
+  return response.data;
+};
+
 export const switchLogin2faMethodApi = async ({ tempToken }) => {
   const response = await axiosInstance.post("/auth/switch-2fa", { tempToken });
   return response.data;

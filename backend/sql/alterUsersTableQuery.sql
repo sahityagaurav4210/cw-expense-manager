@@ -4,4 +4,14 @@ ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "is_authenticato
 ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "is_terms_accepted" BOOLEAN DEFAULT false;
 ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "isTermsAccepted" BOOLEAN DEFAULT false;
 ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "annual_income" NUMERIC(15, 2);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "city" VARCHAR(80);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "state" VARCHAR(80);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "country" VARCHAR(80);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "monthly_savings_goal" NUMERIC(15, 2);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "organization_name" VARCHAR(120);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "designation" VARCHAR(100);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "industry" VARCHAR(80);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "organization_type" VARCHAR(30);
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "role" VARCHAR(20) NOT NULL DEFAULT 'USER';
+ALTER TABLE IF EXISTS "public"."users" ADD COLUMN IF NOT EXISTS "is_active" BOOLEAN NOT NULL DEFAULT true;
 UPDATE "public"."users" SET "two_factor_method" = 'AUTHENTICATOR' WHERE "is_authenticator_enabled" = true AND "authenticator_secret" IS NOT NULL;

@@ -14,6 +14,7 @@ import {
   useTheme,
   Tooltip,
 } from '@mui/material';
+import HomeIcon from '@mui/icons-material/Home';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import CategoryIcon from '@mui/icons-material/Category';
@@ -49,6 +50,7 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
   const currentWidth = expandable && !isExpanded ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH_EXPANDED;
 
   const navItems = [
+    { label: 'Home', path: '/home', icon: <HomeIcon /> },
     { label: 'User Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
     { label: 'Reports', path: '/reports', icon: <AssessmentIcon /> },
     {
@@ -73,10 +75,10 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
     },
   ];
 
-  const drawerContent = (
+  const renderDrawerContent = (expanded, isMobileDrawer = false) => (
     <Box display="flex" flexDirection="column" height="100%">
       <Box
-        p={isExpanded ? 2 : 1}
+        p={expanded ? 2 : 1}
         display="flex"
         alignItems="center"
         justifyContent="center"
@@ -86,8 +88,8 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
       >
         {(() => {
           const photoUrl = resolvePhotoUrl(user?.profile_photo || user?.profile_photo_url);
-          return isExpanded ? (
-            <Box display="flex" alignItems="center" gap={1.5} width="100%">
+          return expanded ? (
+            <Box display="flex" alignItems="center" gap={1.5} width="100%" pr={isMobileDrawer && onClose ? 4 : 0}>
               <Avatar src={photoUrl || undefined} imgProps={{ crossOrigin: 'anonymous' }} sx={{ bgcolor: 'secondary.main', width: 36, height: 36 }}>
                 {!photoUrl && <AccountCircleIcon />}
               </Avatar>
@@ -108,9 +110,13 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
           );
         })()}
 
-        {/* Mobile close button overrides expandable */}
-        {onClose && !expandable && (
-          <IconButton onClick={onClose} sx={{ color: '#fff', position: 'absolute', right: 8 }} size="small">
+        {onClose && isMobileDrawer && (
+          <IconButton
+            onClick={onClose}
+            sx={{ color: '#fff', position: 'absolute', right: 8 }}
+            size="small"
+            aria-label="Close navigation menu"
+          >
             <ChevronLeftIcon />
           </IconButton>
         )}
@@ -129,9 +135,9 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
                 if (onClose) onClose();
               }}
               sx={{
-                mx: isExpanded ? 1 : 0.5,
-                px: isExpanded ? 2 : 0,
-                justifyContent: isExpanded ? 'flex-start' : 'center',
+                mx: expanded ? 1 : 0.5,
+                px: expanded ? 2 : 0,
+                justifyContent: expanded ? 'flex-start' : 'center',
                 borderRadius: 2,
                 '&.Mui-selected': {
                   bgcolor: 'primary.main',
@@ -144,14 +150,14 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
             >
               <ListItemIcon
                 sx={{
-                  minWidth: isExpanded ? 40 : 'auto',
+                  minWidth: expanded ? 40 : 'auto',
                   color: isSelected ? '#fff' : 'primary.main',
                   justifyContent: 'center',
                 }}
               >
                 {item.icon}
               </ListItemIcon>
-              {isExpanded && (
+              {expanded && (
                 <ListItemText
                   primary={item.label}
                   primaryTypographyProps={{
@@ -165,7 +171,7 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
 
           return (
             <ListItem key={item.path} disablePadding sx={{ display: 'block', mb: 0.5 }}>
-              {!isExpanded ? (
+              {!expanded ? (
                 <Tooltip title={item.label} placement="right" arrow>
                   {buttonContent}
                 </Tooltip>
@@ -179,8 +185,8 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
 
       <Divider />
 
-      <Box p={isExpanded ? 2 : 1} textAlign="center">
-        {isExpanded ? (
+      <Box p={expanded ? 2 : 1} textAlign="center">
+        {expanded ? (
           <ListItemButton
             onClick={onLogout}
             sx={{
@@ -215,13 +221,14 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
         ModalProps={{ keepMounted: true }}
         sx={{
           display: { xs: 'block', md: 'none' },
+          zIndex: (t) => t.zIndex.drawer + 2,
           '& .MuiDrawer-paper': {
             boxSizing: 'border-box',
             width: DRAWER_WIDTH_EXPANDED,
           },
         }}
       >
-        {drawerContent}
+        {renderDrawerContent(true, true)}
       </Drawer>
 
       {/* Desktop Persistent / Responsive Drawer */}
@@ -244,7 +251,7 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
         }}
         open
       >
-        {drawerContent}
+        {renderDrawerContent(isExpanded, false)}
       </Drawer>
     </>
   );

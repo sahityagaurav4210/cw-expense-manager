@@ -1,13 +1,18 @@
 import Redis from 'ioredis';
 import { logger } from './logger.config';
 
+export const REDIS_KEY_PREFIX = 'cw-expense-tracker:';
+
+export const stripRedisPrefix = (key: string): string =>
+  key.startsWith(REDIS_KEY_PREFIX) ? key.slice(REDIS_KEY_PREFIX.length) : key;
+
 /**
  * Singleton RedisConfig class managing Redis client connection and key prefixing.
  */
 export class RedisConfig {
   private static instance: Redis;
   private static publisherInstance: Redis;
-  private static readonly KEY_PREFIX = 'cw-expense-tracker:';
+  private static readonly KEY_PREFIX = REDIS_KEY_PREFIX;
 
   private constructor() {}
 

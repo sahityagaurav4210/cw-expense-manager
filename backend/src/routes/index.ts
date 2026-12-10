@@ -11,6 +11,9 @@ import debtRoutes from './debt.routes';
 import contactRoutes from './contact.routes';
 import paymentOptionRoutes from './paymentOption.routes';
 import userPaymentAccountRoutes from './userPaymentAccount.routes';
+import auditRoutes from './audit.routes';
+import adminRoutes from './admin.routes';
+import mediaRoutes from './media.routes';
 
 const router = Router();
 
@@ -26,5 +29,8 @@ router.use('/debts', debtRoutes);
 router.use('/contacts', contactRoutes);
 router.use('/payment-options', paymentOptionRoutes);
 router.use('/user-payment-accounts', userPaymentAccountRoutes);
+router.use('/audit-logs', auditRoutes);
+router.use('/admin', adminRoutes);
+router.use('/media', mediaRoutes);
 
 export default router;

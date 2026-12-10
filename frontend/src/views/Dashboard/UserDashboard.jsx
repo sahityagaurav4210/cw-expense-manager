@@ -44,6 +44,7 @@ import TopDownAnimation from '../../components/animation/TopDownAnimation';
 import { Wallet } from '@mui/icons-material';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import DashboardGraphView from '../../components/dashboard/DashboardGraphView';
+import CircularProgressLoader from '../../components/core/CircularProgressLoader';
 
 const ACCOUNT_TYPE_LABELS = {
   bank_account: 'Bank Account',
@@ -75,7 +76,7 @@ const UserDashboard = () => {
       localStorage.setItem('cw_dashboard_view_mode', nextMode);
     }
   };
-  const { selectedBudgetId, selectedMonth, metrics, handleBudgetChange, handleMonthChange } = useDashboard();
+  const { selectedBudgetId, selectedMonth, metrics, loading, handleBudgetChange, handleMonthChange } = useDashboard();
 
   const monthlyIncome = metrics?.monthlyIncome || 0;
   const totalExpense = metrics?.totalExpenseIncurred || 0;
@@ -142,6 +143,14 @@ const UserDashboard = () => {
   }, [metrics?.paymentModeBreakdown, metrics?.expensesList]);
 
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
+  if (loading) {
+    return (
+      <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+        <CircularProgressLoader text="Loading your analytics, please wait..." />
+      </Paper>
+    );
+  }
 
   return (
     <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>

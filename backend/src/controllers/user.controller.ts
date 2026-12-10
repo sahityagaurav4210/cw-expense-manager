@@ -4,18 +4,27 @@ import { UserService } from '../services/user.service';
 import { AuthService } from '../services/auth.service';
 import { updateProfileSchema } from '../validators';
 import { User } from '../db/models';
+import { redisClient } from '../config/redis.config';
 
 export class UserController {
   public static async getMe(req: Request, res: Response) {
     try {
-      const refreshToken = (req as any).cookies?.refresh_token;
+      const portal = String(req.headers['x-portal'] || 'USER').toUpperCase();
+      const isAdminPortal = portal === 'ADMIN';
+      const cookieName = isAdminPortal ? 'admin_refresh_token' : 'refresh_token';
+      const refreshToken = (req as any).cookies?.[cookieName];
       const authHeader = req.headers.authorization;
       let userId: number | undefined;
+      let sessionId: string | undefined;
 
       if (refreshToken) {
         try {
           const decoded = AuthService.verifyRefreshToken(refreshToken);
-          userId = decoded.id;
+          const sessionExists = await redisClient.get(`refresh:${decoded.id}:${refreshToken}`);
+          if (sessionExists) {
+            userId = decoded.id;
+            sessionId = AuthService.getSessionIdFromToken(refreshToken);
+          }
         } catch {
           // Fallback to Bearer token if refresh token validation fails
         }
@@ -25,7 +34,15 @@ export class UserController {
         try {
           const token = authHeader.substring(7).trim();
           const decoded = AuthService.verifyAccessToken(token);
-          userId = decoded.id;
+          if (decoded.sid) {
+            const isRevoked = await redisClient.get(`revoked:sid:${decoded.id}:${decoded.sid}`);
+            if (!isRevoked) {
+              userId = decoded.id;
+              sessionId = decoded.sid;
+            }
+          } else {
+            userId = decoded.id;
+          }
         } catch {
           // Access token also failed
         }
@@ -46,14 +63,24 @@ export class UserController {
           'profile_photo_url',
           'two_factor_method',
           'is_authenticator_enabled',
+          'role',
+          'is_active',
         ],
       });
 
-      if (!user) {
-        return res.status(401).json({ status: 'error', message: 'User not found.' });
+      if (!user || user.is_active === false) {
+        return res.status(401).json({ status: 'error', message: 'User not found or account suspended.' });
       }
 
-      const accessToken = AuthService.generateAccessToken(user);
+      const userRole = (user.role || 'USER').toUpperCase();
+      if (isAdminPortal && userRole !== 'ADMIN') {
+        return res.status(401).json({ status: 'error', message: 'Administrator session required.' });
+      }
+      if (!isAdminPortal && userRole === 'ADMIN') {
+        return res.status(401).json({ status: 'error', message: 'Client user session required.' });
+      }
+
+      const accessToken = AuthService.generateAccessToken(user, sessionId);
 
       return res.status(200).json({
         status: 'success',
@@ -69,6 +96,7 @@ export class UserController {
             profile_photo_url: user.profile_photo_url,
             two_factor_method: user.two_factor_method || 'EMAIL',
             is_authenticator_enabled: Boolean(user.is_authenticator_enabled),
+            role: user.role || 'USER',
           },
           accessToken,
         },

@@ -40,6 +40,7 @@ import PaymentOptionsManager from "./views/PaymentOptions/PaymentOptionsManager"
 import BudgetAllocation from "./views/Budget/BudgetAllocation";
 import ExpenseManager from "./views/Expense/ExpenseManager";
 import UserDashboard from "./views/Dashboard/UserDashboard";
+import UserHome from "./views/Home/UserHome";
 import ReportsView from "./views/Reports/ReportsView";
 import UserProfile from "./views/Profile/UserProfile";
 import SettingsView from "./views/Settings/SettingsView";
@@ -47,11 +48,13 @@ import DebtsReceivables from "./views/Debts/DebtsReceivables";
 import SessionTimeoutModal from "./components/auth/SessionTimeoutModal";
 import useSmoothScroll, { smoothScrollTo } from "./hooks/useSmoothScroll";
 
-// Protected Route Wrapper
+// Protected Route Wrapper (USER portal only)
 const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, isInitialized } = useSelector((state) => state.auth);
+  const { isAuthenticated, isInitialized, user } = useSelector((state) => state.auth);
   if (!isInitialized) return null;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated || (user?.role && user.role.toUpperCase() !== "USER")) {
+    return <Navigate to="/login" replace />;
+  }
   return children;
 };
 
@@ -196,7 +199,7 @@ const MainLayout = () => {
       {isAuthenticated && <SessionTimeoutModal />}
 
       {/* Top Navbar Header */}
-      {isAuthenticated && !isDocPage && (
+      {isAuthenticated && !isAuthPage && !isDocPage && (
         <Header
           sidebarWidth={sidebarWidth}
           isSidebarExpanded={isSidebarExpanded}
@@ -255,7 +258,7 @@ const MainLayout = () => {
             width="100%"
           >
             <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<Navigate to="/home" replace />} />
               <Route path="/register" element={<Register />} />
               <Route path="/login" element={<Login />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -268,6 +271,14 @@ const MainLayout = () => {
                 element={<PrivacyPolicy onBack={() => navigate(-1)} />}
               />
 
+              <Route
+                path="/home"
+                element={
+                  <ProtectedRoute>
+                    <UserHome />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/dashboard"
                 element={

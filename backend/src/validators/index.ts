@@ -58,6 +58,7 @@ export const loginSchema = Joi.object({
   password: Joi.string().required(),
   captcha: Joi.string().required(),
   captchaId: Joi.number().required(),
+  portal: Joi.string().valid("USER", "ADMIN").optional(),
 });
 
 export const verifyOtpSchema = Joi.object({
@@ -386,6 +387,74 @@ export const updateProfileSchema = Joi.object({
     )
     .allow("", null)
     .optional(),
+  city: Joi.string()
+    .trim()
+    .max(80)
+    .pattern(/^[a-zA-Z\s.\-]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.pattern.base": "City can only contain letters, spaces, dots, and hyphens.",
+    }),
+  state: Joi.string()
+    .trim()
+    .max(80)
+    .pattern(/^[a-zA-Z\s.\-]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.pattern.base": "State can only contain letters, spaces, dots, and hyphens.",
+    }),
+  country: Joi.string()
+    .trim()
+    .max(80)
+    .pattern(/^[a-zA-Z\s.\-]*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.pattern.base": "Country can only contain letters, spaces, dots, and hyphens.",
+    }),
+  monthly_savings_goal: Joi.alternatives()
+    .try(
+      Joi.number().min(0).max(999999999999.99),
+      Joi.string().allow("", null).regex(/^\d+(\.\d{1,2})?$/)
+    )
+    .allow("", null)
+    .optional(),
+  organization_name: Joi.string()
+    .trim()
+    .max(120)
+    .pattern(/^[a-zA-Z0-9\s.,&\-()\/']*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.pattern.base": "Organization name contains unsupported special characters.",
+    }),
+  designation: Joi.string()
+    .trim()
+    .max(100)
+    .pattern(/^[a-zA-Z0-9\s.,&\-()\/']*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.pattern.base": "Designation contains unsupported special characters.",
+    }),
+  industry: Joi.string()
+    .trim()
+    .max(80)
+    .pattern(/^[a-zA-Z0-9\s.,&\-()\/']*$/)
+    .allow("", null)
+    .optional()
+    .messages({
+      "string.pattern.base": "Industry contains unsupported special characters.",
+    }),
+  organization_type: Joi.string()
+    .valid("Government", "Private", "Semi-Govt")
+    .allow("", null)
+    .optional()
+    .messages({
+      "any.only": "Organization type must be Government, Private, or Semi-Govt.",
+    }),
   captchaText: Joi.string().required(),
   captchaId: Joi.number().allow("", null).optional(),
 }).unknown(true);

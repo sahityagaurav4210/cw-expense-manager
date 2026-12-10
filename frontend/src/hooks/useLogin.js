@@ -73,7 +73,7 @@ export const useLogin = () => {
 
     setLoading(true);
     try {
-      const res = await loginUserApi({ ...formData, captchaId });
+      const res = await loginUserApi({ ...formData, captchaId, portal: "USER" });
 
       if (res.data?.requiresOtp) {
         setTwoFactorMethod(res.data.twoFactorMethod || "EMAIL");
@@ -95,7 +95,7 @@ export const useLogin = () => {
           })
         );
         showAlert("Login successful! Welcome back.", "success");
-        navigate("/dashboard");
+        navigate("/home");
       }
     } catch (err) {
       setFormData((prev) => ({ ...prev, captcha: "" }));
@@ -128,7 +128,7 @@ export const useLogin = () => {
         })
       );
       showAlert("Login successful! Welcome back.", "success");
-      navigate("/dashboard");
+      navigate("/home");
     } catch (err) {
       const errMsg = err.response?.data?.message || err.message || "Invalid OTP code.";
       setOtpError(errMsg);
@@ -183,7 +183,7 @@ export const useLogin = () => {
       })
     );
     showAlert("Login successful! Welcome back.", "success");
-    navigate("/dashboard");
+    navigate("/home");
   };
 
   const handleSwitch2faMethod = async () => {

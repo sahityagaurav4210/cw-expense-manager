@@ -3,19 +3,34 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { User } from '../db/models';
 import { CaptchaValidationService } from './captchaValidation.service';
-import { redisClient } from '../config/redis.config';
+import { redisClient, REDIS_KEY_PREFIX, stripRedisPrefix } from '../config/redis.config';
 import { logger } from '../config/logger.config';
 import { PubSubService } from './pubsub.service';
 import { TotpService } from './totp.service';
+import { AuditService } from './audit.service';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'cw_expense_tracker_jwt_secret_key_2026';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'cw_expense_tracker_jwt_refresh_secret_key_2026';
 
 export class AuthService {
-  public static generateAccessToken(user: { id: number; email: string; name: string; employment_type?: string }) {
-    return jwt.sign({ id: user.id, email: user.email, name: user.name, employment_type: user.employment_type }, JWT_SECRET, {
-      expiresIn: '15m',
-    });
+  public static generateAccessToken(
+    user: { id: number; email: string; name: string; employment_type?: string; role?: string },
+    sessionId?: string,
+  ) {
+    return jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        employment_type: user.employment_type,
+        role: user.role || 'USER',
+        ...(sessionId ? { sid: sessionId } : {}),
+      },
+      JWT_SECRET,
+      {
+        expiresIn: '15m',
+      },
+    );
   }
 
   public static generateRefreshToken(user: { id: number; email: string }) {
@@ -26,11 +41,16 @@ export class AuthService {
     return jwt.verify(token, JWT_REFRESH_SECRET) as { id: number; email: string };
   }
 
-  public static verifyAccessToken(token: string): { id: number; email: string; name: string } {
-    return jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string };
+  public static verifyAccessToken(token: string): { id: number; email: string; name: string; sid?: string } {
+    return jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string; sid?: string };
   }
 
-  public static async register(userData: any, profilePhotoUrl?: string) {
+  public static async register(
+    userData: any,
+    profilePhotoUrl?: string,
+    clientIp: string = '127.0.0.1',
+    userAgent: string = 'Unknown',
+  ) {
     const isCaptchaValid = await CaptchaValidationService.validate(userData.captcha, userData.captchaId || 'default');
     if (!isCaptchaValid) {
       throw new Error('Invalid or expired CAPTCHA code.');
@@ -75,14 +95,39 @@ export class AuthService {
       isTermsAccepted: true,
     });
 
-    const accessToken = AuthService.generateAccessToken(user);
     const refreshToken = AuthService.generateRefreshToken(user);
+    const sessionId = AuthService.getSessionIdFromToken(refreshToken);
+    const accessToken = AuthService.generateAccessToken(user, sessionId);
+    const nowIso = new Date().toISOString();
 
     await redisClient
-      .set(`refresh:${user.id}:${refreshToken}`, JSON.stringify({ userId: user.id }), 'EX', 7 * 86400)
+      .set(
+        `refresh:${user.id}:${refreshToken}`,
+        JSON.stringify({
+          userId: user.id,
+          sessionId,
+          ipAddress: clientIp,
+          userAgent,
+          device: AuthService.parseUserAgent(userAgent),
+          createdAt: nowIso,
+          lastActiveAt: nowIso,
+        }),
+        'EX',
+        7 * 86400,
+      )
       .catch(() => {});
 
     logger.info(`User registered successfully: ${user.email}`);
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: 'REGISTER',
+      category: 'AUTH',
+      status: 'SUCCESS',
+      ipAddress: clientIp,
+      userAgent,
+      details: { sessionId },
+    });
     return {
       user: {
         id: user.id,
@@ -101,7 +146,7 @@ export class AuthService {
    * Initiates login: validates credentials, tracks failed attempts,
    * enforces lockout, generates OTP, and dispatches pub/sub notifications.
    */
-  public static async login(loginData: any, clientIp: string = '127.0.0.1') {
+  public static async login(loginData: any, clientIp: string = '127.0.0.1', userAgent: string = 'Unknown') {
     const emailKey = loginData.email ? loginData.email.trim().toLowerCase() : '';
     const failedKey = `login:failed:${emailKey}`;
     const maxAttempts = parseInt(process.env.MAX_FAILED_LOGIN_ATTEMPTS || '5', 10);
@@ -116,6 +161,15 @@ export class AuthService {
       if (currentAttempts >= maxAttempts) {
         const ttl = await redisClient.ttl(failedKey);
         const minutesLeft = Math.max(1, Math.ceil(ttl / 60));
+        await AuditService.log({
+          email: emailKey,
+          action: 'LOGIN_FAILED',
+          category: 'AUTH',
+          status: 'FAILED',
+          ipAddress: clientIp,
+          userAgent,
+          details: { reason: 'Account locked due to max failed attempts' },
+        });
         throw new Error(
           `Your account is temporarily locked due to ${maxAttempts} consecutive failed login attempts. Please try again after ${minutesLeft} minute(s).`,
         );
@@ -137,6 +191,15 @@ export class AuthService {
           await redisClient.expire(failedKey, lockoutSeconds);
         }
       }
+      await AuditService.log({
+        email: emailKey || loginData.email,
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { reason: 'User not found' },
+      });
       throw new Error('Invalid email address or password.');
     }
 
@@ -148,6 +211,17 @@ export class AuthService {
       if (attempts === 1) {
         await redisClient.expire(failedKey, lockoutSeconds);
       }
+
+      await AuditService.log({
+        userId: user.id,
+        email: user.email,
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { reason: 'Invalid password', attempt: attempts },
+      });
 
       // Publish unsuccessful login alert notification (only sent if APP_ENV !== 'local')
       await PubSubService.publishFailedLoginAlert({
@@ -167,7 +241,77 @@ export class AuthService {
       throw new Error(`Invalid email address or password. ${remaining} attempt(s) remaining.`);
     }
 
-    // 5. Password is valid -> Determine 2FA method
+    // 5. Password is valid -> Enforce account active status and portal role boundary
+    if (user.is_active === false) {
+      await AuditService.log({
+        userId: user.id,
+        email: user.email,
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { reason: 'Account suspended' },
+      });
+      throw new Error('Your account has been suspended. Please contact the system administrator.');
+    }
+
+    const tempBlockRaw = await redisClient.get(`admin:login_block:${user.id}`).catch(() => null);
+    if (tempBlockRaw) {
+      const ttl = await redisClient.ttl(`admin:login_block:${user.id}`).catch(() => 60);
+      const minutesLeft = Math.max(1, Math.ceil(ttl / 60));
+      let blockMeta: any = {};
+      try {
+        blockMeta = JSON.parse(tempBlockRaw);
+      } catch {
+        blockMeta = {};
+      }
+      await AuditService.log({
+        userId: user.id,
+        email: user.email,
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { reason: 'Temporarily blocked by administrator', minutesLeft },
+      });
+      throw new Error(
+        `Your login has been temporarily restricted by the administrator${
+          blockMeta.reason ? ` (${blockMeta.reason})` : ''
+        }. Please try again after ${minutesLeft} minute(s).`,
+      );
+    }
+
+    const userRole = (user.role || 'USER').toUpperCase();
+    if (loginData.portal === 'ADMIN' && userRole !== 'ADMIN') {
+      await AuditService.log({
+        userId: user.id,
+        email: user.email,
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { reason: 'Non-admin attempted Admin Panel login' },
+      });
+      throw new Error('Access denied: This portal is restricted to system administrators.');
+    }
+    if (loginData.portal === 'USER' && userRole === 'ADMIN') {
+      await AuditService.log({
+        userId: user.id,
+        email: user.email,
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { reason: 'Admin attempted User Portal login' },
+      });
+      throw new Error('Access denied: Please sign in through the Admin Panel.');
+    }
+
+    // 6. Determine 2FA method
     const appEnv = (process.env.APP_ENV || 'local').trim().toLowerCase();
     const defaultOtp = process.env.DEFAULT_OTP || '123456';
     const isLocal = appEnv === 'local';
@@ -221,6 +365,17 @@ export class AuthService {
       logger.info(`Authenticator App 2FA requested for user: ${user.email}`);
     }
 
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: 'LOGIN_INITIATED',
+      category: 'AUTH',
+      status: 'SUCCESS',
+      ipAddress: clientIp,
+      userAgent,
+      details: { twoFactorMethod },
+    });
+
     return {
       requiresOtp: true,
       twoFactorMethod,
@@ -238,7 +393,12 @@ export class AuthService {
    * Verifies the OTP/TOTP provided by the user. If valid, completes login,
    * resets failed attempt counters, dispatches successful login alert, and issues tokens.
    */
-  public static async verifyLoginOtp(tempToken: string, otp: string, clientIp: string = '127.0.0.1') {
+  public static async verifyLoginOtp(
+    tempToken: string,
+    otp: string,
+    clientIp: string = '127.0.0.1',
+    userAgent: string = 'Unknown',
+  ) {
     if (!tempToken || !otp) {
       throw new Error('Temporary verification token and OTP are required.');
     }
@@ -279,6 +439,16 @@ export class AuthService {
       }
       const attemptsLeft = Math.max(0, 3 - session.attempts);
       const codeType = isTotp ? 'authenticator code' : 'OTP';
+      await AuditService.log({
+        userId: session.userId,
+        email: session.email,
+        action: 'LOGIN_2FA_FAILED',
+        category: 'AUTH',
+        status: 'FAILED',
+        ipAddress: clientIp,
+        userAgent,
+        details: { twoFactorMethod: session.twoFactorMethod, attempt: session.attempts },
+      });
       throw new Error(`Invalid ${codeType}. ${attemptsLeft} attempt(s) remaining.`);
     }
 
@@ -294,11 +464,26 @@ export class AuthService {
       throw new Error('User record not found.');
     }
 
-    const accessToken = AuthService.generateAccessToken(user);
     const refreshToken = AuthService.generateRefreshToken(user);
+    const sessionId = AuthService.getSessionIdFromToken(refreshToken);
+    const accessToken = AuthService.generateAccessToken(user, sessionId);
+    const nowIso = new Date().toISOString();
 
     await redisClient
-      .set(`refresh:${user.id}:${refreshToken}`, JSON.stringify({ userId: user.id }), 'EX', 7 * 86400)
+      .set(
+        `refresh:${user.id}:${refreshToken}`,
+        JSON.stringify({
+          userId: user.id,
+          sessionId,
+          ipAddress: clientIp,
+          userAgent,
+          device: AuthService.parseUserAgent(userAgent),
+          createdAt: nowIso,
+          lastActiveAt: nowIso,
+        }),
+        'EX',
+        7 * 86400,
+      )
       .catch(() => {});
 
     // Publish successful login alert notification via Redis pub/sub (only sent if APP_ENV !== 'local')
@@ -308,6 +493,17 @@ export class AuthService {
       ipAddress: clientIp,
       link: 'http://localhost:9123/login',
       supportUrl: 'mailto:support@codingworks.in',
+    });
+
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: 'LOGIN_SUCCESS',
+      category: 'AUTH',
+      status: 'SUCCESS',
+      ipAddress: clientIp,
+      userAgent,
+      details: { twoFactorMethod: session.twoFactorMethod, sessionId },
     });
 
     logger.info(`User logged in successfully via 2FA verification: ${user.email}`);
@@ -322,6 +518,7 @@ export class AuthService {
         profile_photo_url: user.profile_photo_url,
         two_factor_method: user.two_factor_method || 'EMAIL',
         is_authenticator_enabled: Boolean(user.is_authenticator_enabled),
+        role: user.role || 'USER',
       },
       accessToken,
       refreshToken,
@@ -633,9 +830,227 @@ export class AuthService {
     }
 
     logger.info(`Password successfully reset for user: ${user.email}`);
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: 'PASSWORD_RESET_SUCCESS',
+      category: 'SECURITY',
+      status: 'SUCCESS',
+    });
 
     return {
       message: 'Password has been reset successfully. Please login with your new password.',
     };
+  }
+
+  /**
+   * Computes a deterministic public session identifier from a refresh token
+   * without ever exposing the raw refresh token to clients.
+   */
+  public static getSessionIdFromToken(refreshToken: string): string {
+    return crypto.createHash('sha256').update(refreshToken).digest('hex').slice(0, 24);
+  }
+
+  /**
+   * Parses a User-Agent string into a concise browser/OS label.
+   */
+  public static parseUserAgent(ua: string = ''): string {
+    if (!ua || ua === 'Unknown') return 'Unknown Device';
+
+    let browser = 'Browser';
+    if (ua.includes('Edg/')) browser = 'Edge';
+    else if (ua.includes('OPR/') || ua.includes('Opera')) browser = 'Opera';
+    else if (ua.includes('Chrome/') && !ua.includes('Chromium')) browser = 'Chrome';
+    else if (ua.includes('Firefox/')) browser = 'Firefox';
+    else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browser = 'Safari';
+    else if (ua.includes('Postman')) browser = 'Postman';
+
+    let os = 'Unknown OS';
+    if (ua.includes('Windows')) os = 'Windows';
+    else if (ua.includes('Android')) os = 'Android';
+    else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
+    else if (ua.includes('Mac OS X') || ua.includes('Macintosh')) os = 'macOS';
+    else if (ua.includes('Linux')) os = 'Linux';
+
+    return `${browser} on ${os}`;
+  }
+
+  /**
+   * Lists all active sessions stored in Redis for the authenticated user.
+   */
+  public static async getActiveSessions(userId: number, currentRefreshToken?: string, currentSid?: string) {
+    const prefix = `refresh:${userId}:`;
+    const rawKeys = await redisClient.keys(`${REDIS_KEY_PREFIX}${prefix}*`);
+    const keys = rawKeys.map(stripRedisPrefix);
+    if (!keys || keys.length === 0) {
+      return [];
+    }
+
+    const values = await redisClient.mget(keys);
+    const derivedCurrentSid = currentRefreshToken
+      ? AuthService.getSessionIdFromToken(currentRefreshToken)
+      : currentSid || '';
+
+    const sessions = keys.map((key, idx) => {
+      const rawToken = key.slice(prefix.length);
+      const sessionId = AuthService.getSessionIdFromToken(rawToken);
+      let meta: any = {};
+
+      if (values[idx]) {
+        try {
+          meta = JSON.parse(values[idx] as string);
+        } catch {
+          meta = {};
+        }
+      }
+
+      return {
+        sessionId: meta.sessionId || sessionId,
+        device: meta.device || AuthService.parseUserAgent(meta.userAgent),
+        ipAddress: meta.ipAddress || 'Unknown IP',
+        createdAt: meta.createdAt || null,
+        lastActiveAt: meta.lastActiveAt || meta.createdAt || null,
+        isCurrent: (meta.sessionId || sessionId) === derivedCurrentSid,
+      };
+    });
+
+    // Current session first, then newest first
+    sessions.sort((a, b) => {
+      if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+      const timeA = a.lastActiveAt ? new Date(a.lastActiveAt).getTime() : 0;
+      const timeB = b.lastActiveAt ? new Date(b.lastActiveAt).getTime() : 0;
+      return timeB - timeA;
+    });
+
+    return sessions;
+  }
+
+  /**
+   * Invalidates (logs out) a specific active session belonging to the authenticated user.
+   */
+  public static async revokeSession(
+    userId: number,
+    sessionId: string,
+    currentRefreshToken?: string,
+    clientIp: string = '127.0.0.1',
+    userAgent: string = 'Unknown',
+  ) {
+    const prefix = `refresh:${userId}:`;
+    const rawKeys = await redisClient.keys(`${REDIS_KEY_PREFIX}${prefix}*`);
+    const keys = rawKeys.map(stripRedisPrefix);
+
+    const matchedKey = keys.find((key) => {
+      const rawToken = key.slice(prefix.length);
+      return AuthService.getSessionIdFromToken(rawToken) === sessionId;
+    });
+
+    if (!matchedKey) {
+      throw new Error('Active session not found or already expired.');
+    }
+
+    await redisClient.del(matchedKey);
+    await redisClient.set(`revoked:sid:${userId}:${sessionId}`, '1', 'EX', 900).catch(() => {});
+
+    const isCurrentSession = Boolean(
+      currentRefreshToken && AuthService.getSessionIdFromToken(currentRefreshToken) === sessionId,
+    );
+
+    await AuditService.log({
+      userId,
+      action: 'SESSION_REVOKED',
+      category: 'SESSION',
+      status: 'SUCCESS',
+      ipAddress: clientIp,
+      userAgent,
+      details: { revokedSessionId: sessionId, isCurrentSession },
+    });
+
+    logger.info(`Session ${sessionId} invalidated for user ID ${userId} (isCurrent: ${isCurrentSession})`);
+
+    return {
+      revoked: true,
+      isCurrentSession,
+    };
+  }
+
+  /**
+   * Deletes the current refresh token session from Redis on explicit logout.
+   * Falls back to accessToken.sid if refresh_token cookie was not present.
+   */
+  public static async logoutSession(
+    refreshToken?: string,
+    clientIp: string = '127.0.0.1',
+    userAgent: string = 'Unknown',
+    accessToken?: string,
+  ): Promise<void> {
+    let userId: number | undefined;
+    let email: string | undefined;
+    let sessionId: string | undefined;
+
+    let decodedAccess: { id: number; email: string; sid?: string } | null = null;
+    if (accessToken) {
+      try {
+        decodedAccess = jwt.verify(accessToken, JWT_SECRET, {
+          ignoreExpiration: true,
+        }) as { id: number; email: string; sid?: string };
+      } catch {
+        decodedAccess = null;
+      }
+    }
+
+    let decodedRefresh: { id: number; email: string } | null = null;
+    if (refreshToken) {
+      try {
+        decodedRefresh = jwt.verify(refreshToken, JWT_REFRESH_SECRET, {
+          ignoreExpiration: true,
+        }) as { id: number; email: string };
+      } catch {
+        decodedRefresh = null;
+      }
+    }
+
+    // Only revoke the refresh_token cookie session if there is no accessToken OR it belongs to the same user
+    if (refreshToken && decodedRefresh && (!decodedAccess || decodedRefresh.id === decodedAccess.id)) {
+      userId = decodedRefresh.id;
+      email = decodedRefresh.email;
+      sessionId = AuthService.getSessionIdFromToken(refreshToken);
+      await redisClient.del(`refresh:${decodedRefresh.id}:${refreshToken}`);
+      await redisClient.set(`revoked:sid:${decodedRefresh.id}:${sessionId}`, '1', 'EX', 900).catch(() => {});
+    }
+
+    if (decodedAccess) {
+      if (!userId) {
+        userId = decodedAccess.id;
+        email = decodedAccess.email;
+      }
+
+      const accessSid = decodedAccess.sid;
+      if (accessSid && accessSid !== sessionId) {
+        if (!sessionId) sessionId = accessSid;
+        const prefix = `refresh:${decodedAccess.id}:`;
+        const rawKeys = await redisClient.keys(`${REDIS_KEY_PREFIX}${prefix}*`).catch(() => []);
+        const keys = rawKeys.map(stripRedisPrefix);
+        const matchedKey = keys.find(
+          (key) => AuthService.getSessionIdFromToken(key.slice(prefix.length)) === accessSid,
+        );
+        if (matchedKey) {
+          await redisClient.del(matchedKey);
+        }
+        await redisClient.set(`revoked:sid:${decodedAccess.id}:${accessSid}`, '1', 'EX', 900).catch(() => {});
+      }
+    }
+
+    if (userId) {
+      await AuditService.log({
+        userId,
+        email,
+        action: 'LOGOUT',
+        category: 'SESSION',
+        status: 'SUCCESS',
+        ipAddress: clientIp,
+        userAgent,
+        details: sessionId ? { sessionId } : null,
+      });
+    }
   }
 }

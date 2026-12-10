@@ -2,6 +2,7 @@ import { User } from '../db/models';
 import { CaptchaValidationService } from './captchaValidation.service';
 import { TotpService } from './totp.service';
 import { redisClient } from '../config/redis.config';
+import { AuditService } from './audit.service';
 
 export class UserService {
   public static async getProfile(userId: number) {
@@ -13,6 +14,14 @@ export class UserService {
         'phone_no',
         'employment_type',
         'annual_income',
+        'city',
+        'state',
+        'country',
+        'monthly_savings_goal',
+        'organization_name',
+        'designation',
+        'industry',
+        'organization_type',
         'profile_photo_url',
         'two_factor_method',
         'is_authenticator_enabled',
@@ -27,6 +36,10 @@ export class UserService {
     userData.profile_photo = userData.profile_photo_url;
     userData.annual_income =
       user.annual_income !== null && user.annual_income !== undefined ? Number(user.annual_income) : null;
+    userData.monthly_savings_goal =
+      user.monthly_savings_goal !== null && user.monthly_savings_goal !== undefined
+        ? Number(user.monthly_savings_goal)
+        : null;
     userData.two_factor_method = user.two_factor_method || 'EMAIL';
     userData.is_authenticator_enabled = Boolean(user.is_authenticator_enabled);
     return userData;
@@ -39,6 +52,14 @@ export class UserService {
       phone_no?: string;
       employment_type?: 'Salaried' | 'Self-Employed';
       annual_income?: number | string | null;
+      city?: string | null;
+      state?: string | null;
+      country?: string | null;
+      monthly_savings_goal?: number | string | null;
+      organization_name?: string | null;
+      designation?: string | null;
+      industry?: string | null;
+      organization_type?: 'Government' | 'Private' | 'Semi-Govt' | '' | null;
       captchaText: string;
       captchaId?: number;
     },
@@ -66,13 +87,53 @@ export class UserService {
           ? (null as any)
           : Number(updateData.annual_income);
     }
+    if (updateData.city !== undefined) user.city = updateData.city ? updateData.city.trim() : null;
+    if (updateData.state !== undefined) user.state = updateData.state ? updateData.state.trim() : null;
+    if (updateData.country !== undefined) user.country = updateData.country ? updateData.country.trim() : null;
+    if (updateData.monthly_savings_goal !== undefined) {
+      user.monthly_savings_goal =
+        updateData.monthly_savings_goal === '' || updateData.monthly_savings_goal === null
+          ? null
+          : Number(updateData.monthly_savings_goal);
+    }
+    if (updateData.organization_name !== undefined) {
+      user.organization_name = updateData.organization_name ? updateData.organization_name.trim() : null;
+    }
+    if (updateData.designation !== undefined) {
+      user.designation = updateData.designation ? updateData.designation.trim() : null;
+    }
+    if (updateData.industry !== undefined) {
+      user.industry = updateData.industry ? updateData.industry.trim() : null;
+    }
+    if (updateData.organization_type !== undefined) {
+      user.organization_type = updateData.organization_type ? (updateData.organization_type as any) : null;
+    }
     if (profilePhotoUrl) user.profile_photo_url = profilePhotoUrl;
 
     await user.save();
 
+    const updatedFields = Object.keys(updateData).filter(
+      (k) => !['captchaText', 'captchaId'].includes(k) && (updateData as any)[k] !== undefined,
+    );
+    if (profilePhotoUrl) updatedFields.push('profile_photo_url');
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: 'PROFILE_UPDATED',
+      category: 'PROFILE',
+      status: 'SUCCESS',
+      details: { updatedFields },
+    });
+
     // Return the updated user without the password
     const { password, ...userWithoutPassword } = user.toJSON() as any;
     userWithoutPassword.profile_photo = userWithoutPassword.profile_photo_url;
+    userWithoutPassword.annual_income =
+      user.annual_income !== null && user.annual_income !== undefined ? Number(user.annual_income) : null;
+    userWithoutPassword.monthly_savings_goal =
+      user.monthly_savings_goal !== null && user.monthly_savings_goal !== undefined
+        ? Number(user.monthly_savings_goal)
+        : null;
     return userWithoutPassword;
   }
 
@@ -152,6 +213,14 @@ export class UserService {
 
     await redisClient.del(`2fa:setup:${userId}`);
 
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: '2FA_AUTHENTICATOR_ENABLED',
+      category: 'SECURITY',
+      status: 'SUCCESS',
+    });
+
     return {
       message: 'Authenticator App has been successfully configured and activated.',
       isAuthenticatorEnabled: true,
@@ -179,6 +248,15 @@ export class UserService {
     user.two_factor_method = method;
     await user.save();
 
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: '2FA_METHOD_UPDATED',
+      category: 'SECURITY',
+      status: 'SUCCESS',
+      details: { twoFactorMethod: method },
+    });
+
     return {
       message: `Default 2FA method updated to ${method === 'EMAIL' ? 'Email' : 'Authenticator App'}.`,
       twoFactorMethod: user.two_factor_method,
@@ -198,6 +276,14 @@ export class UserService {
     user.authenticator_secret = null as any;
     user.two_factor_method = 'EMAIL';
     await user.save();
+
+    await AuditService.log({
+      userId: user.id,
+      email: user.email,
+      action: '2FA_AUTHENTICATOR_DISABLED',
+      category: 'SECURITY',
+      status: 'SUCCESS',
+    });
 
     return {
       message: 'Authenticator App has been disabled. Default 2FA method reverted to Email.',

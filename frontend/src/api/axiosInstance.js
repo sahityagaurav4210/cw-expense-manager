@@ -7,6 +7,9 @@ const BFF_BASE_URL = import.meta.env.VITE_BFF_URL || "http://localhost:4000/api/
 const axiosInstance = axios.create({
   baseURL: BFF_BASE_URL,
   withCredentials: true,
+  headers: {
+    "X-Portal": "USER",
+  },
 });
 
 axiosInstance.interceptors.request.use(
@@ -15,6 +18,7 @@ axiosInstance.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    config.headers["X-Portal"] = "USER";
     return config;
   },
   (error) => Promise.reject(error)
@@ -47,6 +51,7 @@ axiosInstance.interceptors.response.use(
       try {
         const refreshRes = await axios.get(`${BFF_BASE_URL}/users/get-me`, {
           withCredentials: true,
+          headers: { "X-Portal": "USER" },
         });
 
         if (refreshRes.data?.data?.accessToken) {

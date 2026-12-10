@@ -9,6 +9,16 @@ export interface UserAttributes {
   password?: string;
   employment_type: 'Salaried' | 'Self-Employed';
   annual_income?: number | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  monthly_savings_goal?: number | null;
+  organization_name?: string | null;
+  designation?: string | null;
+  industry?: string | null;
+  organization_type?: 'Government' | 'Private' | 'Semi-Govt' | null;
+  role?: 'USER' | 'ADMIN';
+  is_active?: boolean;
   profile_photo_url?: string;
   two_factor_method?: 'EMAIL' | 'AUTHENTICATOR';
   authenticator_secret?: string;
@@ -27,6 +37,16 @@ export class User extends Model<UserAttributes> implements UserAttributes {
   declare public password: string;
   declare public employment_type: 'Salaried' | 'Self-Employed';
   declare public annual_income: number | null;
+  declare public city: string | null;
+  declare public state: string | null;
+  declare public country: string | null;
+  declare public monthly_savings_goal: number | null;
+  declare public organization_name: string | null;
+  declare public designation: string | null;
+  declare public industry: string | null;
+  declare public organization_type: 'Government' | 'Private' | 'Semi-Govt' | null;
+  declare public role: 'USER' | 'ADMIN';
+  declare public is_active: boolean;
   declare public profile_photo_url: string;
   declare public two_factor_method: 'EMAIL' | 'AUTHENTICATOR';
   declare public authenticator_secret: string;
@@ -69,6 +89,56 @@ User.init(
       type: DataTypes.DECIMAL(15, 2),
       allowNull: true,
       defaultValue: null,
+    },
+    city: {
+      type: DataTypes.STRING(80),
+      allowNull: true,
+      defaultValue: null,
+    },
+    state: {
+      type: DataTypes.STRING(80),
+      allowNull: true,
+      defaultValue: null,
+    },
+    country: {
+      type: DataTypes.STRING(80),
+      allowNull: true,
+      defaultValue: null,
+    },
+    monthly_savings_goal: {
+      type: DataTypes.DECIMAL(15, 2),
+      allowNull: true,
+      defaultValue: null,
+    },
+    organization_name: {
+      type: DataTypes.STRING(120),
+      allowNull: true,
+      defaultValue: null,
+    },
+    designation: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+      defaultValue: null,
+    },
+    industry: {
+      type: DataTypes.STRING(80),
+      allowNull: true,
+      defaultValue: null,
+    },
+    organization_type: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+      defaultValue: null,
+    },
+    role: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: 'USER',
+    },
+    is_active: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
     },
     profile_photo_url: {
       type: DataTypes.STRING(500),

@@ -8,5 +8,8 @@ import { DebtSettlement } from "./DebtSettlement";
 import { Contact } from "./Contact";
 import { PaymentOptionsMaster } from "./PaymentOptionsMaster";
 import { UserPaymentAccount } from "./UserPaymentAccount";
+import { AuditLog } from "./AuditLog";
+import { Role } from "./Role";
+import { MediaLibrary } from "./MediaLibrary";
 
-export { Category, User, Budget, Expense, BudgetInflow, Debt, DebtSettlement, Contact, PaymentOptionsMaster, UserPaymentAccount };
+export { Category, User, Budget, Expense, BudgetInflow, Debt, DebtSettlement, Contact, PaymentOptionsMaster, UserPaymentAccount, AuditLog, Role, MediaLibrary };

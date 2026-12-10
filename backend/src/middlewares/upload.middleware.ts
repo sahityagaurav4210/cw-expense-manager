@@ -77,4 +77,49 @@ export const uploadBulkTemplate = multer({
   },
 });
 
+const mediasUploadDir = path.join(process.cwd(), "uploads", "medias");
+if (!fs.existsSync(mediasUploadDir)) {
+  fs.mkdirSync(mediasUploadDir, { recursive: true });
+}
+
+const mediaStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    if (!fs.existsSync(mediasUploadDir)) {
+      fs.mkdirSync(mediasUploadDir, { recursive: true });
+    }
+    cb(null, mediasUploadDir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `media-${uniqueSuffix}${ext}`);
+  },
+});
+
+const mediaLibraryFileFilter = (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const allowedExts = [".pdf", ".docx", ".jpg", ".jpeg", ".png"];
+  const allowedMimes = [
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+  ];
+
+  if (allowedExts.includes(ext) && allowedMimes.includes(file.mimetype.toLowerCase())) {
+    cb(null, true);
+  } else {
+    cb(new Error("Only .pdf, .docx documents and .jpg, .jpeg, .png images are allowed."));
+  }
+};
+
+export const uploadMediaLibraryFile = multer({
+  storage: mediaStorage,
+  fileFilter: mediaLibraryFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+  },
+});
+
 
