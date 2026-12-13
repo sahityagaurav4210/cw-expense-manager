@@ -17,6 +17,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import EditIcon from '@mui/icons-material/Edit';
 import { DatePicker } from '@mui/x-date-pickers';
 import dayjs from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import CaptchaComponent from '../core/CaptchaComponent';
 import PaperComponent from '../core/PaperComponent';
 import FileUploaderV2 from '../core/FileUploaderV2';
@@ -42,6 +43,8 @@ const CreateExpenseDialog = ({
   errors,
   categories = [],
   paymentAccounts = [],
+  availableBudgets = [],
+  budgetsLoaded = false,
   billFile,
   setBillFile,
   setIsBillReady,
@@ -51,6 +54,11 @@ const CreateExpenseDialog = ({
   onSubmit,
 }) => {
   const theme = useTheme();
+  const navigate = useNavigate();
+  const targetDate = formData.expense_date || dayjs().format('YYYY-MM-DD');
+  const hasBudgetForDate =
+    !budgetsLoaded ||
+    availableBudgets.some((b) => b.from_date && b.to_date && targetDate >= b.from_date && targetDate <= b.to_date);
   const activeCategories = categories.filter((c) => c.active_flag && !c.delete_flag);
   const selectedCategory = activeCategories.find((c) => String(c.id) === String(formData.category_id)) || null;
   const selectedPaymentAccount =
@@ -97,7 +105,6 @@ const CreateExpenseDialog = ({
               type="text"
               fullWidth
               multiline
-              rows={2}
               value={formData.short_description || ''}
               onChange={handleChange('short_description')}
               error={Boolean(errors.short_description)}
@@ -173,9 +180,7 @@ const CreateExpenseDialog = ({
               value={formData.transaction_ref_no || ''}
               onChange={handleChange('transaction_ref_no')}
               error={Boolean(errors.transaction_ref_no)}
-              helperText={
-                errors.transaction_ref_no || 'Optional transaction ID or UPI reference number (max 100 chars)'
-              }
+              helperText={errors.transaction_ref_no || 'Optional transaction ID or UPI reference number (max 100 chars)'}
               inputProps={{ maxLength: 100 }}
             />
 
@@ -184,7 +189,8 @@ const CreateExpenseDialog = ({
               <Alert severity="info" sx={{ borderRadius: 2 }}>
                 <Typography variant="caption" display="block">
                   <strong>Credit Card Spend:</strong> This expense does not immediately deduct from your allocated budget
-                  cash flow. It sums up into your <strong>pending credit card dues</strong> until settled by a Credit Card Bill Payment.
+                  cash flow. It sums up into your <strong>pending credit card dues</strong> until settled by a Credit Card
+                  Bill Payment.
                 </Typography>
               </Alert>
             )}
@@ -206,8 +212,8 @@ const CreateExpenseDialog = ({
             {formData.is_cc_payment && formData.payment_mode !== 'Credit Card' && (
               <Alert severity="success" sx={{ borderRadius: 2 }}>
                 <Typography variant="caption" display="block">
-                  <strong>Bill Settlement:</strong> This expense will deduct from your active budget and clear all
-                  unsettled Credit Card dues if the expense amount equals your total pending Credit Card dues.
+                  <strong>Bill Settlement:</strong> This expense will deduct from your active budget and clear all unsettled
+                  Credit Card dues if the expense amount equals your total pending Credit Card dues.
                 </Typography>
               </Alert>
             )}
@@ -258,6 +264,29 @@ const CreateExpenseDialog = ({
                 textField: { fullWidth: true, size: 'small' },
               }}
             />
+
+            {!hasBudgetForDate && (
+              <Alert
+                severity="error"
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => {
+                      onClose();
+                      navigate('/budget');
+                    }}
+                    sx={{ fontWeight: 700, textTransform: 'none', whiteSpace: 'nowrap' }}
+                  >
+                    Create Budget
+                  </Button>
+                }
+                sx={{ borderRadius: 2 }}
+              >
+                No budget found for <strong>{dayjs(targetDate).format('MMMM YYYY')}</strong> ({targetDate}). Please
+                create a budget for this period first before adding an expense.
+              </Alert>
+            )}
 
             {/* Existing bill notice for Edit mode */}
             {isEdit && editingExpense?.bill_url && (
@@ -328,7 +357,7 @@ const CreateExpenseDialog = ({
             Cancel
           </Button>
 
-          <Button type="submit" variant="contained" color="primary">
+          <Button type="submit" variant="contained" color="primary" disabled={!hasBudgetForDate}>
             {isEdit ? 'Update Expense' : 'Save Expense'}
           </Button>
         </DialogActions>

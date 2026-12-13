@@ -227,14 +227,45 @@ export class DashboardService {
 
     const amountMoneyLeft = Math.max(0, parseFloat((monthlyIncome - totalExpenseIncurred).toFixed(2)));
 
+    // Savings & Loss Analytics (Present Budget Period vs All Budget Periods, excluding Credit Card spends)
+    const presentDiff = parseFloat((monthlyIncome - totalExpenseIncurred).toFixed(2));
+    const presentPeriodSavings = Math.max(0, presentDiff);
+    const presentPeriodLoss = Math.max(0, parseFloat((-presentDiff).toFixed(2)));
+
+    let allPeriodsSavings = 0;
+    let allPeriodsLoss = 0;
+    userBudgets.forEach((b) => {
+      if (!b.from_date || !b.to_date) return;
+      const budgetAmt = parseFloat(b.amount as any) || 0;
+      const spentInBudget = expenses
+        .filter((e) => {
+          if (e.payment_mode === 'Credit Card') return false;
+          const expDate = e.expense_date || dayjs(e.created_at).format('YYYY-MM-DD');
+          return expDate >= b.from_date && expDate <= b.to_date;
+        })
+        .reduce((acc, curr) => acc + parseFloat(curr.amount as any), 0);
+
+      const diff = budgetAmt - spentInBudget;
+      if (diff >= 0) {
+        allPeriodsSavings += diff;
+      } else {
+        allPeriodsLoss += Math.abs(diff);
+      }
+    });
+
+    allPeriodsSavings = parseFloat(allPeriodsSavings.toFixed(2));
+    allPeriodsLoss = parseFloat(allPeriodsLoss.toFixed(2));
+    const overallNetBalance = parseFloat((allPeriodsSavings - allPeriodsLoss).toFixed(2));
+
     // Pending Credit Card dues across all unsettled credit card expenses for this user
     const pendingCreditCardDues = expenses
       .filter((e) => e.payment_mode === 'Credit Card' && !e.is_settled)
       .reduce((acc, curr) => acc + parseFloat(curr.amount as any), 0);
 
-    // Group expenses by category
+    // Group expenses by category (exclude Credit Card spends so they don't inflate budget category totals)
     const categoryBreakdownMap: { [key: string]: number } = {};
     periodExpenses.forEach((e) => {
+      if (e.payment_mode === 'Credit Card') return;
       const categoryName = (e as any).Category?.name || 'Not Defined';
       categoryBreakdownMap[categoryName] =
         (categoryBreakdownMap[categoryName] || 0) + parseFloat(e.amount as any);
@@ -557,6 +588,13 @@ export class DashboardService {
       paymentModeBreakdown,
       paymentAccountBreakdown,
       debtsSummary,
+      savingsLossSummary: {
+        presentPeriodSavings,
+        allPeriodsSavings,
+        presentPeriodLoss,
+        allPeriodsLoss,
+        overallNetBalance,
+      },
       analytics: {
         budgetUsagePercent,
         savingsRate,

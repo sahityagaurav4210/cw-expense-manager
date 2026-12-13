@@ -20,7 +20,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { MaterialReactTable, useMaterialReactTable } from 'material-react-table';
 import { useExpense } from '../../hooks/useExpense';
-import { useExpenseColumns, expenseDefaultSorting } from '../../hooks/mrt/useExpenseColumns';
+import { useExpenseColumns } from '../../hooks/mrt/useExpenseColumns';
 import ConfirmationDialog from '../../components/core/ConfirmationDialog';
 import CreateExpenseDialog from '../../components/dialog/CreateExpenseDialog';
 import BulkExpenseDialog from '../../components/dialog/BulkExpenseDialog';
@@ -32,9 +32,11 @@ const ExpenseManager = () => {
   const { GlobalTableCss, GlobalPaperCss } = useAppCss();
   const {
     expenses,
+    accountExpenses,
     categories,
     paymentAccounts,
     loading,
+    accountLoading,
     // Pagination & MRT state
     pagination,
     setPagination,
@@ -45,10 +47,21 @@ const ExpenseManager = () => {
     searchText,
     setSearchText,
     totalRecords,
+    // Card & Bank Account MRT state
+    accountPagination,
+    setAccountPagination,
+    accountSorting,
+    setAccountSorting,
+    accountColumnFilters,
+    setAccountColumnFilters,
+    accountSearchText,
+    setAccountSearchText,
+    accountTotalRecords,
     // Period & Budget Filtering
     selectedBudgetId,
     selectedMonth,
     availableBudgets,
+    budgetsLoaded,
     activeBudget,
     handleBudgetChange,
     handleMonthChange,
@@ -105,12 +118,22 @@ const ExpenseManager = () => {
     onBillUploaded: fetchData,
   });
 
-  const table = useMaterialReactTable({
+  const sharedTableOptions = {
     columns,
-    data: expenses,
     manualPagination: true,
     manualSorting: true,
     manualFiltering: true,
+    enableColumnActions: true,
+    enableColumnFilters: true,
+    enablePagination: true,
+    enableSorting: true,
+    muiTablePaperProps: { elevation: 2, sx: { borderRadius: 3 } },
+    ...GlobalTableCss,
+  };
+
+  const table = useMaterialReactTable({
+    ...sharedTableOptions,
+    data: expenses,
     rowCount: totalRecords,
     onPaginationChange: setPagination,
     onSortingChange: setSorting,
@@ -129,12 +152,29 @@ const ExpenseManager = () => {
       columnFilters,
       globalFilter: searchText,
     },
-    enableColumnActions: true,
-    enableColumnFilters: true,
-    enablePagination: true,
-    enableSorting: true,
-    muiTablePaperProps: { elevation: 2, sx: { borderRadius: 3 } },
-    ...GlobalTableCss,
+  });
+
+  const accountTable = useMaterialReactTable({
+    ...sharedTableOptions,
+    data: accountExpenses,
+    rowCount: accountTotalRecords,
+    onPaginationChange: setAccountPagination,
+    onSortingChange: setAccountSorting,
+    onColumnFiltersChange: (updater) => {
+      setAccountColumnFilters(updater);
+      setAccountPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
+    onGlobalFilterChange: (updater) => {
+      setAccountSearchText(updater);
+      setAccountPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
+    state: {
+      isLoading: accountLoading,
+      pagination: accountPagination,
+      sorting: accountSorting,
+      columnFilters: accountColumnFilters,
+      globalFilter: accountSearchText,
+    },
   });
 
   return (
@@ -274,7 +314,17 @@ const ExpenseManager = () => {
           </Box>
         </Stack>
 
+        <Typography variant="body2" color="text.secondary" my={1} sx={{ pl: 1, fontWeight: 700 }}>
+          All expenses
+        </Typography>
+
         <MaterialReactTable table={table} />
+
+        <Typography variant="body2" color="text.secondary" mt={3} mb={1} sx={{ pl: 1, fontWeight: 700 }}>
+          Expenses via Cards &amp; Bank Accounts ({accountTotalRecords})
+        </Typography>
+
+        <MaterialReactTable table={accountTable} />
 
         {/* Create / Edit Single Expense Dialog */}
         <CreateExpenseDialog
@@ -286,6 +336,8 @@ const ExpenseManager = () => {
           errors={errors}
           categories={categories}
           paymentAccounts={paymentAccounts}
+          availableBudgets={availableBudgets}
+          budgetsLoaded={budgetsLoaded}
           billFile={billFile}
           setBillFile={setBillFile}
           setIsBillReady={setIsBillReady}
@@ -338,4 +390,4 @@ const ExpenseManager = () => {
   );
 };
 
-export default ExpenseManager;
+export default React.memo(ExpenseManager);

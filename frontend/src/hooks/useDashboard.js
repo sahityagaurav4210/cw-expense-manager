@@ -8,7 +8,10 @@ export const useDashboard = () => {
   const [selectedBudgetId, setSelectedBudgetId] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(dayjs().format("YYYY-MM"));
   const [metrics, setMetrics] = useState(null);
+  const intervalMinutes = Math.max(1, parseInt(import.meta.env.VITE_METRICS_INTERVAL_MINUTES || "2", 10) || 2);
+  const intervalSeconds = intervalMinutes * 60;
   const [loading, setLoading] = useState(true);
+  const [secondsUntilRefresh, setSecondsUntilRefresh] = useState(intervalSeconds);
 
   const fetchMetrics = useCallback(
     async (budgetIdParam, monthParam) => {
@@ -41,24 +44,28 @@ export const useDashboard = () => {
         );
       } finally {
         setLoading(false);
+        setSecondsUntilRefresh(intervalSeconds);
       }
     },
-    [selectedBudgetId, selectedMonth, showAlert]
+    [selectedBudgetId, selectedMonth, showAlert, intervalSeconds]
   );
 
   useEffect(() => {
     fetchMetrics();
 
-    const intervalMinutes = parseInt(
-      import.meta.env.VITE_METRICS_INTERVAL_MINUTES || "2",
-      10
-    );
     const intervalId = setInterval(() => {
       fetchMetrics();
-    }, intervalMinutes * 60 * 1000);
+    }, intervalSeconds * 1000);
 
-    return () => clearInterval(intervalId);
-  }, [fetchMetrics]);
+    const countdownId = setInterval(() => {
+      setSecondsUntilRefresh((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => {
+      clearInterval(intervalId);
+      clearInterval(countdownId);
+    };
+  }, [fetchMetrics, intervalSeconds]);
 
   const handleBudgetChange = (e) => {
     const val = e.target.value;
@@ -77,6 +84,7 @@ export const useDashboard = () => {
     selectedMonth,
     metrics,
     loading,
+    secondsUntilRefresh,
     handleBudgetChange,
     handleMonthChange,
     fetchMetrics,

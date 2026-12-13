@@ -434,6 +434,13 @@ export class ExpenseService {
       });
     }
 
+    // Optional filter: only expenses linked to a card or bank account
+    if (payload.onlyWithPaymentAccount === true) {
+      whereConditions.push({
+        payment_account_id: { [Op.ne]: null },
+      });
+    }
+
     // Global Search Term (debouncedSearch from useAppMRTPagination)
     if (payload.searchTerm && String(payload.searchTerm).trim()) {
       const searchStr = `%${String(payload.searchTerm).trim()}%`;
@@ -447,7 +454,12 @@ export class ExpenseService {
             [Op.iLike]: searchStr,
           }),
           { payment_mode: { [Op.iLike]: searchStr } },
-          { type: { [Op.iLike]: searchStr } },
+          sequelize.where(sequelize.cast(sequelize.col('Expense.type'), 'text'), {
+            [Op.iLike]: searchStr,
+          }),
+          sequelize.where(sequelize.cast(sequelize.col('Expense.expense_date'), 'text'), {
+            [Op.iLike]: searchStr,
+          }),
         ],
       });
     }
@@ -478,11 +490,19 @@ export class ExpenseService {
             }),
           );
         } else if (fieldName === 'type') {
-          whereConditions.push({ type: { [Op.iLike]: `%${value}%` } });
+          whereConditions.push(
+            sequelize.where(sequelize.cast(sequelize.col('Expense.type'), 'text'), {
+              [Op.iLike]: `%${value}%`,
+            }),
+          );
         } else if (fieldName === 'payment_mode') {
           whereConditions.push({ payment_mode: { [Op.iLike]: `%${value}%` } });
         } else if (fieldName === 'expense_date') {
-          whereConditions.push({ expense_date: { [Op.iLike]: `%${value}%` } });
+          whereConditions.push(
+            sequelize.where(sequelize.cast(sequelize.col('Expense.expense_date'), 'text'), {
+              [Op.iLike]: `%${value}%`,
+            }),
+          );
         } else if (fieldName === 'id') {
           const idNum = parseInt(value, 10);
           if (!isNaN(idNum)) {

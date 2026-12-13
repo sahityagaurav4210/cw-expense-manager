@@ -14,15 +14,19 @@ import useAppMRTPagination from "./core/useAppMRTPagination";
 export const useExpense = () => {
   const { showAlert } = useUI();
   const mrtPagination = useAppMRTPagination();
+  const accountMrtPagination = useAppMRTPagination();
   const [expenses, setExpenses] = useState([]);
+  const [accountExpenses, setAccountExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
   const [paymentAccounts, setPaymentAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(false);
 
   // Approach 1 - Budget Period Filtering states
   const [selectedBudgetId, setSelectedBudgetId] = useState("");
   const [selectedMonth, setSelectedMonth] = useState(dayjs().format("YYYY-MM"));
   const [availableBudgets, setAvailableBudgets] = useState([]);
+  const [budgetsLoaded, setBudgetsLoaded] = useState(false);
   const [activeBudget, setActiveBudget] = useState(null);
 
   const [confirmDialog, setConfirmDialog] = useState({
@@ -34,20 +38,25 @@ export const useExpense = () => {
     loading: false,
   });
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const basePayload = mrtPagination.buildPayload();
+  const buildPeriodPayload = useCallback(
+    (basePayload) => {
       const payload = {
         ...basePayload,
         budgetId: selectedBudgetId || "active",
       };
-
       if (selectedBudgetId === "month" && selectedMonth) {
         payload.from_date = dayjs(selectedMonth).startOf("month").format("YYYY-MM-DD");
         payload.to_date = dayjs(selectedMonth).endOf("month").format("YYYY-MM-DD");
       }
+      return payload;
+    },
+    [selectedBudgetId, selectedMonth]
+  );
 
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const payload = buildPeriodPayload(mrtPagination.buildPayload());
       const [expRes, catRes, accRes] = await Promise.all([
         getPaginatedExpensesApi(payload),
         getCategoriesApi(),
@@ -56,6 +65,7 @@ export const useExpense = () => {
 
       setExpenses(expRes.data || []);
       mrtPagination.setTotalRecords(expRes.totalRecords || 0);
+      setBudgetsLoaded(true);
       if (expRes.availableBudgets) {
         setAvailableBudgets(expRes.availableBudgets);
       }
@@ -70,27 +80,59 @@ export const useExpense = () => {
       setLoading(false);
     }
   }, [
+    buildPeriodPayload,
     mrtPagination.buildPayload,
     mrtPagination.setTotalRecords,
-    selectedBudgetId,
-    selectedMonth,
     showAlert,
   ]);
+
+  const fetchAccountExpenses = useCallback(async () => {
+    setAccountLoading(true);
+    try {
+      const payload = {
+        ...buildPeriodPayload(accountMrtPagination.buildPayload()),
+        onlyWithPaymentAccount: true,
+      };
+      const expRes = await getPaginatedExpensesApi(payload);
+      setAccountExpenses(expRes.data || []);
+      accountMrtPagination.setTotalRecords(expRes.totalRecords || 0);
+    } catch (err) {
+      showAlert(err.response?.data?.message || "Failed to load card & bank account expenses.", "error");
+    } finally {
+      setAccountLoading(false);
+    }
+  }, [
+    buildPeriodPayload,
+    accountMrtPagination.buildPayload,
+    accountMrtPagination.setTotalRecords,
+    showAlert,
+  ]);
+
+  const refreshAllExpenses = useCallback(() => {
+    fetchData();
+    fetchAccountExpenses();
+  }, [fetchData, fetchAccountExpenses]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    fetchAccountExpenses();
+  }, [fetchAccountExpenses]);
+
   const handleBudgetChange = (e) => {
     const val = e.target.value;
     setSelectedBudgetId(val);
     mrtPagination.setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    accountMrtPagination.setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   };
 
   const handleMonthChange = (e) => {
     const val = e.target.value;
     setSelectedMonth(val);
     mrtPagination.setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    accountMrtPagination.setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   };
 
   const handleConfirmRequest = useCallback(({ heading, text, actionType, targetExpense = null }) => {
@@ -105,13 +147,16 @@ export const useExpense = () => {
   }, []);
 
   const createDialog = useCreateExpenseDialog({
-    onSuccess: fetchData,
+    onSuccess: refreshAllExpenses,
     onConfirmRequest: handleConfirmRequest,
+    availableBudgets,
+    budgetsLoaded,
+    budgetsLoaded,
   });
 
   const bulkDialog = useBulkExpenseDialog({
     categories,
-    onSuccess: fetchData,
+    onSuccess: refreshAllExpenses,
     onConfirmRequest: handleConfirmRequest,
   });
 
@@ -136,7 +181,7 @@ export const useExpense = () => {
       } else if (confirmDialog.actionType === "DELETE" && confirmDialog.targetExpense) {
         await deleteExpenseApi(confirmDialog.targetExpense.id);
         showAlert("Expense deleted successfully!", "success");
-        fetchData();
+        refreshAllExpenses();
       }
     } catch (err) {
       showAlert(err.response?.data?.message || "Operation failed.", "error");
@@ -154,10 +199,21 @@ export const useExpense = () => {
 
   return {
     expenses,
+    accountExpenses,
     categories,
     paymentAccounts,
     loading,
-    fetchData,
+    accountLoading,
+    fetchData: refreshAllExpenses,
+    accountPagination: accountMrtPagination.pagination,
+    setAccountPagination: accountMrtPagination.setPagination,
+    accountSorting: accountMrtPagination.sorting,
+    setAccountSorting: accountMrtPagination.setSorting,
+    accountColumnFilters: accountMrtPagination.columnFilters,
+    setAccountColumnFilters: accountMrtPagination.setColumnFilters,
+    accountSearchText: accountMrtPagination.searchText,
+    setAccountSearchText: accountMrtPagination.setSearchText,
+    accountTotalRecords: accountMrtPagination.totalRecords,
     // Pagination & MRT state from useAppMRTPagination
     pagination: mrtPagination.pagination,
     setPagination: mrtPagination.setPagination,

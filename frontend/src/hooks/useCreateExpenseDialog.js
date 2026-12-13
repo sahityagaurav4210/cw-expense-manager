@@ -4,7 +4,7 @@ import { createExpenseApi, updateExpenseApi } from '../services/expense.service'
 import { expenseZodSchema, editExpenseZodSchema } from '../validators/zodSchemas';
 import { useUI } from '../context/UIContext';
 
-export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
+export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest, availableBudgets = [], budgetsLoaded = false }) => {
   const { showAlert } = useUI();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
@@ -100,6 +100,14 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest }) => {
 
   const requestCreateConfirmation = (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    const targetDate = formData.expense_date || dayjs().format('YYYY-MM-DD');
+    const hasBudgetForDate =
+      !budgetsLoaded ||
+      availableBudgets.some((b) => b.from_date && b.to_date && targetDate >= b.from_date && targetDate <= b.to_date);
+    if (!hasBudgetForDate) {
+      showAlert(`No budget found for ${dayjs(targetDate).format('MMMM YYYY')}. Please create a budget for this period first.`, 'error');
+      return;
+    }
     if (!isBillReady) {
       showAlert('Please wait for the bill file upload to complete processing.', 'warning');
       return;

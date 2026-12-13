@@ -43,6 +43,9 @@ import useAppCss from '../../hooks/css/useAppCss';
 import TopDownAnimation from '../../components/animation/TopDownAnimation';
 import { Wallet } from '@mui/icons-material';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
+import AutorenewIcon from '@mui/icons-material/Autorenew';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
 import DashboardGraphView from '../../components/dashboard/DashboardGraphView';
 import CircularProgressLoader from '../../components/core/CircularProgressLoader';
 
@@ -76,7 +79,11 @@ const UserDashboard = () => {
       localStorage.setItem('cw_dashboard_view_mode', nextMode);
     }
   };
-  const { selectedBudgetId, selectedMonth, metrics, loading, handleBudgetChange, handleMonthChange } = useDashboard();
+  const { selectedBudgetId, selectedMonth, metrics, loading, secondsUntilRefresh, handleBudgetChange, handleMonthChange } =
+    useDashboard();
+  const refreshMins = String(Math.floor(secondsUntilRefresh / 60)).padStart(2, '0');
+  const refreshSecs = String(secondsUntilRefresh % 60).padStart(2, '0');
+  const refreshTimerText = `${refreshMins}:${refreshSecs}`;
 
   const monthlyIncome = metrics?.monthlyIncome || 0;
   const totalExpense = metrics?.totalExpenseIncurred || 0;
@@ -85,6 +92,56 @@ const UserDashboard = () => {
   const pendingCreditCardDues = metrics?.pendingCreditCardDues || 0;
   const creditCardExpensesTotal = metrics?.creditCardExpensesTotal || 0;
   const paymentAccountBreakdown = metrics?.paymentAccountBreakdown || [];
+  const savingsLossSummary = metrics?.savingsLossSummary || {};
+  const presentPeriodSavings = savingsLossSummary.presentPeriodSavings || 0;
+  const allPeriodsSavings = savingsLossSummary.allPeriodsSavings || 0;
+  const presentPeriodLoss = savingsLossSummary.presentPeriodLoss || 0;
+  const allPeriodsLoss = savingsLossSummary.allPeriodsLoss || 0;
+  const overallNetBalance = savingsLossSummary.overallNetBalance || 0;
+  const isOverallSurplus = overallNetBalance >= 0;
+
+  const savingsLossCards = [
+    {
+      title: 'Present Period Savings',
+      subtitle: 'Unspent surplus in current budget period',
+      amount: presentPeriodSavings,
+      chipLabel: 'Present Surplus',
+      color: 'success',
+      Icon: SavingsIcon,
+    },
+    {
+      title: 'All-Time Budget Savings',
+      subtitle: 'Cumulative surplus across all budget periods',
+      amount: allPeriodsSavings,
+      chipLabel: 'All Periods Surplus',
+      color: 'success',
+      Icon: TrendingUpIcon,
+    },
+    {
+      title: 'Present Period Loss',
+      subtitle: 'Overspend beyond current budget',
+      amount: presentPeriodLoss,
+      chipLabel: 'Present Loss',
+      color: 'error',
+      Icon: TrendingDownIcon,
+    },
+    {
+      title: 'All-Time Budget Loss',
+      subtitle: 'Cumulative overspend across all budget periods',
+      amount: allPeriodsLoss,
+      chipLabel: 'All Periods Loss',
+      color: 'error',
+      Icon: TrendingDownIcon,
+    },
+    {
+      title: isOverallSurplus ? 'Overall Net Surplus' : 'Overall Net Loss',
+      subtitle: 'Net position across all budget periods',
+      amount: Math.abs(overallNetBalance),
+      chipLabel: isOverallSurplus ? 'Overall Surplus' : 'Overall Loss',
+      color: isOverallSurplus ? 'success' : 'error',
+      Icon: isOverallSurplus ? TrendingUpIcon : TrendingDownIcon,
+    },
+  ];
 
   const pendingReceivables =
     metrics?.pendingReceivables !== undefined
@@ -101,7 +158,7 @@ const UserDashboard = () => {
   const debtRecoveryPercent = totalLent > 0 ? Math.min(100, Math.round((totalRecovered / totalLent) * 100)) : 0;
   const borrowedRepaidPercent = totalBorrowed > 0 ? Math.min(100, Math.round((totalRepaid / totalBorrowed) * 100)) : 0;
 
-  const budgetUsagePercent = monthlyIncome > 0 ? Math.min(100, Math.round((totalExpense / monthlyIncome) * 100)) : 0;
+  const budgetUsagePercent = monthlyIncome > 0 ? Math.round((totalExpense / monthlyIncome) * 100) : 0;
 
   const budgetDateRange = metrics?.budgetDateRange;
   const startDate = budgetDateRange?.from;
@@ -166,6 +223,17 @@ const UserDashboard = () => {
               : 'Allocated budget, expenses, and category analytics'}
           </Typography>
         </Box>
+      </Box>
+
+      <Box display="flex" justifyContent="flex-end" my={2}>
+        <Chip
+          icon={<AutorenewIcon fontSize="small" />}
+          label={`Auto-refresh in ${refreshTimerText}`}
+          size="small"
+          variant="outlined"
+          color="primary"
+          sx={{ borderRadius: 2, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+        />
       </Box>
 
       <Stack
@@ -339,70 +407,6 @@ const UserDashboard = () => {
                 }}
               >
                 Manage Budget
-              </Button>
-            </Box>
-          )}
-
-          {/* Pending Credit Card Dues Banner */}
-          {pendingCreditCardDues > 0 && (
-            <Box
-              display="flex"
-              alignItems="center"
-              justifyContent="space-between"
-              flexWrap="wrap"
-              gap={1.5}
-              p={1.5}
-              px={2}
-              mb={3}
-              borderRadius={2.5}
-              bgcolor="#fdf4ff"
-              border="1px solid #f0abfc"
-            >
-              <Box display="flex" alignItems="center" gap={1.2}>
-                <CreditCardIcon sx={{ color: '#c026d3', fontSize: 28 }} />
-                <Box>
-                  <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
-                    <Typography variant="subtitle2" fontWeight={700} color="#86198f">
-                      Total Pending Credit Card Dues: ₹
-                      {pendingCreditCardDues.toLocaleString('en-IN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </Typography>
-                    <Chip
-                      label="DEFERRED FOR NEXT MONTH"
-                      size="small"
-                      sx={{
-                        bgcolor: '#fae8ff',
-                        color: '#86198f',
-                        fontWeight: 800,
-                        height: 20,
-                        fontSize: '0.68rem',
-                      }}
-                    />
-                  </Box>
-                  <Typography variant="caption" color="text.secondary">
-                    Credit Card expenses sum up here without deducting from your current allocated budget. They are
-                    cleared when you record a Credit Card Bill Payment matching this total amount.
-                  </Typography>
-                </Box>
-              </Box>
-
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => navigate('/expenses')}
-                sx={{
-                  color: '#86198f',
-                  borderColor: '#c026d3',
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  fontSize: '0.8rem',
-                  borderRadius: 2,
-                  '&:hover': { borderColor: '#a21caf', bgcolor: '#fdf4ff' },
-                }}
-              >
-                View Expenses
               </Button>
             </Box>
           )}
@@ -729,6 +733,193 @@ const UserDashboard = () => {
             </Grid>
           </Grid>
 
+          {/* Budget Surplus & Loss Analytics Section */}
+          <Paper elevation={3} sx={{ p: 3, borderRadius: 3, mb: 3 }}>
+            <Box display="flex" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} mb={2}>
+              <Box display="flex" alignItems="center" gap={1}>
+                {isOverallSurplus ? <TrendingUpIcon color="success" /> : <TrendingDownIcon color="error" />}
+                <Typography variant="h6" fontWeight={700} color="primary.main">
+                  Budget Surplus &amp; Loss
+                </Typography>
+              </Box>
+              <Chip
+                label={
+                  isOverallSurplus
+                    ? `Overall Surplus: ${overallNetBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                    : `Overall Loss: ${Math.abs(overallNetBalance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                }
+                color={isOverallSurplus ? 'success' : 'error'}
+                size="small"
+                variant="outlined"
+                sx={{ borderRadius: 2, fontWeight: 700 }}
+              />
+            </Box>
+            <Divider sx={{ mb: 2 }} />
+
+            <Grid container spacing={2.5}>
+              {savingsLossCards.map((item, idx) => {
+                const CardIcon = item.Icon;
+                return (
+                  <Grid item xs={12} sm={6} md={4} key={idx}>
+                    <Card
+                      variant="outlined"
+                      sx={{
+                        height: '100%',
+                        borderColor: `${item.color}.main`,
+                        borderWidth: 1.5,
+                        borderRadius: 3,
+                        transition: 'all 0.2s ease-in-out',
+                        '&:hover': {
+                          boxShadow: '0 6px 20px rgba(0, 0, 128, 0.14)',
+                          transform: 'translateY(-2px)',
+                        },
+                      }}
+                    >
+                      <CardActionArea onClick={() => navigate('/budget')} sx={{ height: '100%', p: 1 }}>
+                        <CardHeader
+                          title={
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                              {item.title}
+                            </Typography>
+                          }
+                          subheader={
+                            <Typography variant="caption" color="text.secondary">
+                              {item.subtitle}
+                            </Typography>
+                          }
+                        />
+                        <CardContent sx={{ position: 'relative', pt: 0 }}>
+                          <TopDownAnimation trigger={item.amount} delay={0.05 * (idx + 1)}>
+                            <Typography variant="h4" fontWeight={700} color={`${item.color}.main`} mb={1}>
+                              {item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </Typography>
+                          </TopDownAnimation>
+
+                          <Chip
+                            label={item.chipLabel}
+                            color={item.color}
+                            size="small"
+                            variant="outlined"
+                            sx={{ borderRadius: 2, fontWeight: 600 }}
+                          />
+
+                          <CardIcon
+                            sx={{
+                              position: 'absolute',
+                              bottom: 0,
+                              right: -2,
+                              fontSize: 60,
+                              opacity: 0.2,
+                              color: (t) => t.palette[item.color].main,
+                              pointerEvents: 'none',
+                              zIndex: 2,
+                            }}
+                          />
+                        </CardContent>
+                      </CardActionArea>
+                    </Card>
+                  </Grid>
+                );
+              })}
+            </Grid>
+          </Paper>
+          {/* Pending Credit Card Dues Card Section */}
+          {pendingCreditCardDues > 0 && (
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 3, mb: 3 }}>
+              <Box display="flex" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} mb={2}>
+                <Box display="flex" alignItems="center" gap={1}>
+                  <CreditCardIcon sx={{ color: '#c026d3' }} />
+                  <Typography variant="h6" fontWeight={700} sx={{ color: '#86198f' }}>
+                    Pending Credit Card Dues
+                  </Typography>
+                </Box>
+                <Chip
+                  label="DEFERRED FOR NEXT MONTH"
+                  size="small"
+                  sx={{
+                    bgcolor: '#fae8ff',
+                    color: '#86198f',
+                    fontWeight: 800,
+                    borderRadius: 2,
+                  }}
+                />
+              </Box>
+              <Divider sx={{ mb: 2 }} />
+
+              <Grid container spacing={2.5}>
+                <Grid item xs={12} sm={6} md={4}>
+                  <Card
+                    variant="outlined"
+                    sx={{
+                      height: '100%',
+                      borderColor: '#c026d3',
+                      borderWidth: 1.5,
+                      borderRadius: 3,
+                      transition: 'all 0.2s ease-in-out',
+                      '&:hover': {
+                        boxShadow: '0 6px 20px rgba(192, 38, 211, 0.16)',
+                        transform: 'translateY(-2px)',
+                      },
+                    }}
+                  >
+                    <CardActionArea onClick={() => navigate('/expenses')} sx={{ height: '100%', p: 1 }}>
+                      <CardHeader
+                        title={
+                          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                            Total Pending CC Dues
+                          </Typography>
+                        }
+                        subheader={
+                          <Typography variant="caption" color="text.secondary">
+                            Excluded from current allocated budget
+                          </Typography>
+                        }
+                      />
+                      <CardContent sx={{ position: 'relative', pt: 0 }}>
+                        <TopDownAnimation trigger={pendingCreditCardDues} delay={0.1}>
+                          <Typography variant="h4" fontWeight={700} sx={{ color: '#86198f' }} mb={1}>
+                            {pendingCreditCardDues.toLocaleString('en-IN', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </Typography>
+                        </TopDownAnimation>
+
+                        <Typography variant="caption" color="text.secondary" display="block" mb={1.5}>
+                          Cleared when you record a Credit Card Bill Payment matching this total amount.
+                        </Typography>
+
+                        <Chip
+                          label="Click to View Expenses"
+                          size="small"
+                          variant="outlined"
+                          sx={{
+                            color: '#86198f',
+                            borderColor: '#c026d3',
+                            borderRadius: 2,
+                            fontWeight: 600,
+                          }}
+                        />
+
+                        <CreditCardIcon
+                          sx={{
+                            position: 'absolute',
+                            bottom: 0,
+                            right: -2,
+                            fontSize: 60,
+                            opacity: 0.2,
+                            color: '#c026d3',
+                            pointerEvents: 'none',
+                            zIndex: 2,
+                          }}
+                        />
+                      </CardContent>
+                    </CardActionArea>
+                  </Card>
+                </Grid>
+              </Grid>
+            </Paper>
+          )}
           {/* Payment Modes Expenditure KPI Cards Section */}
           <Box mb={3}>
             <Box display="flex" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} mb={2}>
@@ -991,7 +1182,7 @@ const UserDashboard = () => {
 
             <LinearProgress
               variant="determinate"
-              value={budgetUsagePercent}
+              value={Math.min(100, budgetUsagePercent)}
               color={budgetUsagePercent > 90 ? 'error' : budgetUsagePercent > 70 ? 'warning' : 'success'}
               sx={{ height: 12, borderRadius: 6 }}
             />
@@ -1129,74 +1320,83 @@ const UserDashboard = () => {
               </Typography>
             ) : (
               <Grid container spacing={2.5}>
-                {categoryBreakdown.map((cat, idx) => (
-                  <Grid item xs={12} sm={6} md={4} key={idx}>
-                    <Card
-                      variant="outlined"
-                      sx={{
-                        height: '100%',
-                        borderColor: 'primary.main',
-                        borderWidth: 1.5,
-                        borderRadius: 3,
-                        transition: 'all 0.2s ease-in-out',
-                        '&:hover': {
-                          boxShadow: '0 6px 20px rgba(0, 0, 128, 0.14)',
-                          transform: 'translateY(-2px)',
-                        },
-                      }}
-                    >
-                      <CardActionArea onClick={() => navigate('/expenses')} sx={{ height: '100%', p: 1 }}>
-                        <CardHeader
-                          title={
-                            <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                              {cat.category}
-                            </Typography>
-                          }
-                          subheader={
-                            <Typography variant="caption" color="text.secondary">
-                              {cat.percentage}% of total expenses
-                            </Typography>
-                          }
-                        />
+                {categoryBreakdown.map((cat, idx) => {
+                  const allocatedBudgetPercent =
+                    monthlyIncome > 0 ? parseFloat(((cat.amount / monthlyIncome) * 100).toFixed(2)) : 0;
 
-                        <CardContent sx={{ position: 'relative', pt: 0 }}>
-                          <TopDownAnimation trigger={cat.amount} delay={0.05 * (idx + 1)}>
-                            <Typography variant="h4" fontWeight={700} color="primary.main" mb={1}>
-                              ₹{cat.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                            </Typography>
-                          </TopDownAnimation>
-
-                          <LinearProgress
-                            variant="determinate"
-                            value={cat.percentage}
-                            sx={{ height: 6, borderRadius: 3, mb: 1.5 }}
+                  return (
+                    <Grid item xs={12} sm={6} md={4} key={idx}>
+                      <Card
+                        variant="outlined"
+                        sx={{
+                          height: '100%',
+                          borderColor: 'primary.main',
+                          borderWidth: 1.5,
+                          borderRadius: 3,
+                          transition: 'all 0.2s ease-in-out',
+                          '&:hover': {
+                            boxShadow: '0 6px 20px rgba(0, 0, 128, 0.14)',
+                            transform: 'translateY(-2px)',
+                          },
+                        }}
+                      >
+                        <CardActionArea onClick={() => navigate('/expenses')} sx={{ height: '100%', p: 1 }}>
+                          <CardHeader
+                            title={
+                              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                                {cat.category}
+                              </Typography>
+                            }
                           />
 
-                          <Chip
-                            label={`${cat.percentage}% of Total`}
-                            color="primary"
-                            size="small"
-                            variant="outlined"
-                            sx={{ borderRadius: 2, fontWeight: 600 }}
-                          />
+                          <CardContent sx={{ position: 'relative', pt: 0 }}>
+                            <TopDownAnimation trigger={cat.amount} delay={0.05 * (idx + 1)}>
+                              <Typography variant="h4" fontWeight={700} color="primary.main" mb={1}>
+                                ₹{cat.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              </Typography>
+                            </TopDownAnimation>
 
-                          <CategoryIcon
-                            sx={{
-                              position: 'absolute',
-                              bottom: 0,
-                              right: -2,
-                              fontSize: 60,
-                              opacity: 0.2,
-                              color: (theme) => theme.palette.primary.main,
-                              pointerEvents: 'none',
-                              zIndex: 2,
-                            }}
-                          />
-                        </CardContent>
-                      </CardActionArea>
-                    </Card>
-                  </Grid>
-                ))}
+                            <LinearProgress
+                              variant="determinate"
+                              value={cat.percentage}
+                              sx={{ height: 6, borderRadius: 3, mb: 1.5 }}
+                            />
+
+                            <Stack spacing={0.75} alignItems="flex-start">
+                              <Chip
+                                label={`${cat.percentage}% of Total Expenses`}
+                                color="primary"
+                                size="small"
+                                variant="outlined"
+                                sx={{ borderRadius: 2, fontWeight: 600 }}
+                              />
+                              <Chip
+                                label={`${allocatedBudgetPercent}% of Allocated Budget`}
+                                color="secondary"
+                                size="small"
+                                variant="outlined"
+                                sx={{ borderRadius: 2, fontWeight: 600 }}
+                              />
+                            </Stack>
+
+                            <CategoryIcon
+                              sx={{
+                                position: 'absolute',
+                                bottom: 0,
+                                right: -2,
+                                fontSize: 60,
+                                opacity: 0.2,
+                                color: (theme) => theme.palette.primary.main,
+                                pointerEvents: 'none',
+                                zIndex: 2,
+                              }}
+                            />
+                          </CardContent>
+                        </CardActionArea>
+                      </Card>
+                    </Grid>
+                  );
+                })}
               </Grid>
             )}
           </Paper>
