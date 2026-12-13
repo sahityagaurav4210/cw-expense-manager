@@ -1,14 +1,17 @@
 {
   "name": "cw-expense-tracker-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "deploy:linux": "pwsh scripts/linux/deploy.ps1",
-    "deploy:win": "powershell -ExecutionPolicy Bypass -File .\\scripts\\windows\\deploy.ps1"
+    "deploy:win": "powershell -ExecutionPolicy Bypass -File .\\scripts\\windows\\deploy.ps1",
+    "version:patch": "npm version patch --no-git-tag-version && node ./scripts/update-version.js",
+    "version:minor": "npm version minor --no-git-tag-version && node ./scripts/update-version.js",
+    "version:major": "npm version major --no-git-tag-version && node ./scripts/update-version.js"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",

@@ -17,7 +17,7 @@ if (fs.existsSync(envPath)) {
   envContent = fs.readFileSync(envPath, 'utf8');
 }
 
-const versionKey = 'APP_VERSION';
+const versionKey = 'VITE_APP_VERSION';
 const newEntry = `${versionKey}=${newVersion}`;
 const regex = new RegExp(`^${versionKey}=.*`, 'm');
 
