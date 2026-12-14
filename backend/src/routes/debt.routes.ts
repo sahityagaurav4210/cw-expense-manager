@@ -9,5 +9,6 @@ router.post("/", authMiddleware, DebtController.createDebt);
 router.post("/:id/settle", authMiddleware, DebtController.addSettlement);
 router.post("/:id/write-off", authMiddleware, DebtController.writeOffDebt);
 router.post("/:id/delete", authMiddleware, DebtController.deleteDebt);
+router.post("/:id/remind", authMiddleware, DebtController.sendReminder);
 
 export default router;

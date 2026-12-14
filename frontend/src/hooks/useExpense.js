@@ -15,12 +15,15 @@ export const useExpense = () => {
   const { showAlert } = useUI();
   const mrtPagination = useAppMRTPagination();
   const accountMrtPagination = useAppMRTPagination();
+  const creditCardMrtPagination = useAppMRTPagination();
   const [expenses, setExpenses] = useState([]);
   const [accountExpenses, setAccountExpenses] = useState([]);
+  const [creditCardExpenses, setCreditCardExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
   const [paymentAccounts, setPaymentAccounts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
+  const [creditCardLoading, setCreditCardLoading] = useState(false);
 
   // Approach 1 - Budget Period Filtering states
   const [selectedBudgetId, setSelectedBudgetId] = useState("");
@@ -108,14 +111,41 @@ export const useExpense = () => {
     showAlert,
   ]);
 
+  const fetchCreditCardExpenses = useCallback(async () => {
+    setCreditCardLoading(true);
+    try {
+      const payload = {
+        ...buildPeriodPayload(creditCardMrtPagination.buildPayload()),
+        onlyPendingCreditCardDues: true,
+      };
+      const expRes = await getPaginatedExpensesApi(payload);
+      setCreditCardExpenses(expRes.data || []);
+      creditCardMrtPagination.setTotalRecords(expRes.totalRecords || 0);
+    } catch (err) {
+      showAlert(err.response?.data?.message || "Failed to load pending credit card dues.", "error");
+    } finally {
+      setCreditCardLoading(false);
+    }
+  }, [
+    buildPeriodPayload,
+    creditCardMrtPagination.buildPayload,
+    creditCardMrtPagination.setTotalRecords,
+    showAlert,
+  ]);
+
   const refreshAllExpenses = useCallback(() => {
     fetchData();
     fetchAccountExpenses();
-  }, [fetchData, fetchAccountExpenses]);
+    fetchCreditCardExpenses();
+  }, [fetchData, fetchAccountExpenses, fetchCreditCardExpenses]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    fetchCreditCardExpenses();
+  }, [fetchCreditCardExpenses]);
 
   useEffect(() => {
     fetchAccountExpenses();
@@ -214,6 +244,18 @@ export const useExpense = () => {
     accountSearchText: accountMrtPagination.searchText,
     setAccountSearchText: accountMrtPagination.setSearchText,
     accountTotalRecords: accountMrtPagination.totalRecords,
+    // Pending Credit Card Dues MRT state
+    creditCardExpenses,
+    creditCardLoading,
+    creditCardPagination: creditCardMrtPagination.pagination,
+    setCreditCardPagination: creditCardMrtPagination.setPagination,
+    creditCardSorting: creditCardMrtPagination.sorting,
+    setCreditCardSorting: creditCardMrtPagination.setSorting,
+    creditCardColumnFilters: creditCardMrtPagination.columnFilters,
+    setCreditCardColumnFilters: creditCardMrtPagination.setColumnFilters,
+    creditCardSearchText: creditCardMrtPagination.searchText,
+    setCreditCardSearchText: creditCardMrtPagination.setSearchText,
+    creditCardTotalRecords: creditCardMrtPagination.totalRecords,
     // Pagination & MRT state from useAppMRTPagination
     pagination: mrtPagination.pagination,
     setPagination: mrtPagination.setPagination,

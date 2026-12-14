@@ -3,6 +3,7 @@ import {
   getDebtsApi,
   writeOffDebtApi,
   deleteDebtApi,
+  sendDebtReminderApi,
 } from "../services/debt.service";
 import { useUI } from "../context/UIContext";
 import { useCreateDebtDialog } from "./useCreateDebtDialog";
@@ -112,6 +113,22 @@ export const useDebts = () => {
     });
   };
 
+  const requestSendReminderConfirmation = (debt) => {
+    const balance = Math.max(
+      0,
+      parseFloat(debt.initial_amount || 0) - parseFloat(debt.settled_amount || 0)
+    );
+    handleConfirmRequest({
+      heading: "Send Payment Reminder Email",
+      text: `Send a payment reminder email to "${debt.person_name}" for the outstanding balance of ₹${balance.toLocaleString(
+        "en-IN",
+        { minimumFractionDigits: 2 }
+      )}?`,
+      actionType: "SEND_REMINDER",
+      targetDebt: debt,
+    });
+  };
+
   const handleCopyReminder = (debt) => {
     const balance = Math.max(
       0,
@@ -159,6 +176,15 @@ export const useDebts = () => {
         await deleteDebtApi(confirmDialog.targetDebt.id);
         showAlert("Record deleted successfully!", "success");
         fetchData();
+      } else if (
+        confirmDialog.actionType === "SEND_REMINDER" &&
+        confirmDialog.targetDebt
+      ) {
+        const res = await sendDebtReminderApi(confirmDialog.targetDebt.id);
+        showAlert(
+          res.message || "Payment reminder email sent successfully!",
+          "success"
+        );
       }
     } catch (err) {
       showAlert(err.response?.data?.message || "Operation failed.", "error");
@@ -202,6 +228,7 @@ export const useDebts = () => {
     setConfirmDialog,
     requestWriteOffConfirmation,
     requestDeleteConfirmation,
+    requestSendReminderConfirmation,
     handleCopyReminder,
     executeConfirmedAction,
   };

@@ -24,3 +24,8 @@ export const deleteDebtApi = async (id) => {
   const response = await axiosInstance.post(`/debts/${id}/delete`);
   return response.data;
 };
+
+export const sendDebtReminderApi = async (id) => {
+  const response = await axiosInstance.post(`/debts/${id}/remind`);
+  return response.data;
+};

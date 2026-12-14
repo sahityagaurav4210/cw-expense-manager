@@ -441,6 +441,20 @@ export class ExpenseService {
       });
     }
 
+    // Optional filter: only pending (unsettled) credit card expenses
+    if (payload.onlyPendingCreditCardDues === true) {
+      whereConditions.push({
+        is_settled: false,
+        [Op.or]: [
+          { payment_mode: { [Op.iLike]: '%credit card%' } },
+          sequelize.where(
+            sequelize.cast(sequelize.col('UserPaymentAccount.type'), 'text'),
+            { [Op.iLike]: '%credit card%' },
+          ),
+        ],
+      });
+    }
+
     // Global Search Term (debouncedSearch from useAppMRTPagination)
     if (payload.searchTerm && String(payload.searchTerm).trim()) {
       const searchStr = `%${String(payload.searchTerm).trim()}%`;

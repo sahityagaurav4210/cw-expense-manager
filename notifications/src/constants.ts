@@ -8,6 +8,7 @@ export enum RedisConstants {
   WELCOME_EMAIL_CHANNEL_NAME = "welcome-alerts",
   OTP_EMAIL_CHANNEL_NAME = "otp-alerts",
   LENDED_MONEY_NOTIFICATION_CHANNEL_NAME = "lended-money-alerts",
+  DEBT_REMINDER_NOTIFICATION_CHANNEL_NAME = "debt-reminder-alerts",
   NEW_EXPENSE_NOTIFICATION_CHANNEL_NAME = "new-expense-alerts",
 }
 

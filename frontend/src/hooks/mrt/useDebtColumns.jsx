@@ -10,6 +10,7 @@ import {
 import DeleteIcon from "@mui/icons-material/Delete";
 import PriceCheckIcon from "@mui/icons-material/PriceCheck";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import EmailIcon from "@mui/icons-material/Email";
 import MoneyOffIcon from "@mui/icons-material/MoneyOff";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import dayjs from "dayjs";
@@ -19,6 +20,7 @@ export const debtDefaultSorting = [{ id: "id", desc: true }];
 export const useDebtColumns = ({
   onSettle,
   onCopyReminder,
+  onSendReminder,
   onWriteOff,
   onDelete,
 }) => {
@@ -173,7 +175,7 @@ export const useDebtColumns = ({
       {
         id: "actions",
         header: "Actions",
-        size: 160,
+        size: 190,
         Cell: ({ row }) => {
           const isSettledOrClosed =
             row.original.status === "SETTLED" ||
@@ -213,6 +215,18 @@ export const useDebtColumns = ({
               )}
 
               {isLent && !isSettledOrClosed && (
+                <Tooltip title="Send Payment Reminder Email">
+                  <IconButton
+                    size="small"
+                    color="info"
+                    onClick={() => onSendReminder(row.original)}
+                  >
+                    <EmailIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+
+              {isLent && !isSettledOrClosed && (
                 <Tooltip title="Write Off Balance (Log as Bad Debt Expense)">
                   <IconButton
                     size="small"
@@ -238,6 +252,6 @@ export const useDebtColumns = ({
         },
       },
     ],
-    [onSettle, onCopyReminder, onWriteOff, onDelete]
+    [onSettle, onCopyReminder, onSendReminder, onWriteOff, onDelete]
   );
 };

@@ -9,6 +9,43 @@ import dayjs from 'dayjs';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class DebtService {
+  /**
+   * Resolves a valid borrower email from explicit input, debt.contact_info, or user's Contacts.
+   */
+  private static async resolveBorrowerEmail(
+    userId: number,
+    debt: { person_name: string; contact_info?: string | null },
+    rawEmail?: string,
+  ): Promise<string | null> {
+    const trimmedRaw = rawEmail ? String(rawEmail).trim() : '';
+    if (trimmedRaw && EMAIL_REGEX.test(trimmedRaw)) {
+      return trimmedRaw;
+    }
+
+    if (debt.contact_info && EMAIL_REGEX.test(debt.contact_info)) {
+      return debt.contact_info;
+    }
+
+    const contactFilters: any[] = [{ name: debt.person_name }];
+    if (debt.contact_info) {
+      contactFilters.unshift({ phone: debt.contact_info });
+    }
+
+    const matchedContact = await Contact.findOne({
+      where: {
+        user_id: userId,
+        [Op.or]: contactFilters,
+      },
+      attributes: ['email'],
+    });
+
+    if (matchedContact?.email && EMAIL_REGEX.test(matchedContact.email.trim())) {
+      return matchedContact.email.trim();
+    }
+
+    return null;
+  }
+
   public static async createDebt(userId: number, data: any) {
     const captchaCode = data.captchaText || data.captcha;
     const isCaptchaValid = await CaptchaValidationService.validate(captchaCode, data.captchaId || 'default');
@@ -36,31 +73,7 @@ export class DebtService {
 
     if (debt.type === 'LENT') {
       try {
-        let borrowerEmail: string | null = null;
-        const rawEmail = data.email ? String(data.email).trim() : '';
-
-        if (rawEmail && EMAIL_REGEX.test(rawEmail)) {
-          borrowerEmail = rawEmail;
-        } else if (debt.contact_info && EMAIL_REGEX.test(debt.contact_info)) {
-          borrowerEmail = debt.contact_info;
-        } else {
-          const contactFilters: any[] = [{ name: debt.person_name }];
-          if (debt.contact_info) {
-            contactFilters.unshift({ phone: debt.contact_info });
-          }
-
-          const matchedContact = await Contact.findOne({
-            where: {
-              user_id: userId,
-              [Op.or]: contactFilters,
-            },
-            attributes: ['email'],
-          });
-
-          if (matchedContact?.email && EMAIL_REGEX.test(matchedContact.email.trim())) {
-            borrowerEmail = matchedContact.email.trim();
-          }
-        }
+        const borrowerEmail = await this.resolveBorrowerEmail(userId, debt, data.email);
 
         if (borrowerEmail) {
           const lender = await User.findByPk(userId, {
@@ -354,5 +367,68 @@ export class DebtService {
     }
     await debt.destroy();
     return { success: true, message: 'Record deleted successfully.' };
+  }
+
+  public static async sendPaymentReminder(userId: number, debtId: number) {
+    const debt = await Debt.findOne({ where: { id: debtId, user_id: userId } });
+    if (!debt) {
+      throw new Error('Debt / Receivable record not found.');
+    }
+
+    if (debt.type !== 'LENT') {
+      throw new Error('Payment reminders can only be sent for money lent (receivable) records.');
+    }
+
+    if (debt.status === 'SETTLED' || debt.status === 'WRITTEN_OFF') {
+      throw new Error(`This record is already marked as ${debt.status.replace('_', ' ')}.`);
+    }
+
+    const initialAmount = parseFloat(String(debt.initial_amount || 0));
+    const settledAmount = parseFloat(String(debt.settled_amount || 0));
+    const balanceAmount = Math.max(0, parseFloat((initialAmount - settledAmount).toFixed(2)));
+
+    if (balanceAmount <= 0) {
+      throw new Error('Outstanding balance is already zero.');
+    }
+
+    const borrowerEmail = await this.resolveBorrowerEmail(userId, debt);
+    if (!borrowerEmail) {
+      throw new Error(
+        'No valid email address found for this borrower. Please add an email in Contact Info or Contacts.',
+      );
+    }
+
+    const lender = await User.findByPk(userId, {
+      attributes: ['id', 'name', 'email'],
+    });
+
+    const formatInr = (val: number) =>
+      val.toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+    const formattedBalance = formatInr(balanceAmount);
+
+    await PubSubService.publishDebtReminderNotification({
+      email: borrowerEmail,
+      borrowerName: debt.person_name,
+      lenderName: lender?.name || 'Expense Manager User',
+      lenderEmail: lender?.email || 'N/A',
+      initialAmount: formatInr(initialAmount),
+      settledAmount: formatInr(settledAmount),
+      balanceAmount: formattedBalance,
+      lentDate: dayjs(debt.lent_date).format('DD MMM YYYY'),
+      dueDate: debt.due_date ? dayjs(debt.due_date).format('DD MMM YYYY') : 'Not specified',
+      notes: debt.notes || 'N/A',
+      supportEmail: 'mailto:support@codingworks.in',
+      subject: `Payment Reminder: ₹${formattedBalance} pending to ${lender?.name || 'Expense Manager'}`,
+    });
+
+    return {
+      success: true,
+      email: borrowerEmail,
+      message: `Payment reminder email sent to ${borrowerEmail}.`,
+    };
   }
 }

@@ -41,6 +41,21 @@ export interface LendedMoneyNotificationParams {
   subject?: string;
 }
 
+export interface DebtReminderNotificationParams {
+  email: string;
+  borrowerName: string;
+  lenderName: string;
+  lenderEmail: string;
+  initialAmount: string;
+  settledAmount: string;
+  balanceAmount: string;
+  lentDate: string;
+  dueDate?: string;
+  notes?: string;
+  supportEmail?: string;
+  subject?: string;
+}
+
 export interface NewExpenseNotificationParams {
   email: string;
   name: string;
@@ -57,6 +72,7 @@ export class PubSubService {
     FAILED_LOGIN_UPDATES: "failed_login_updates",
     OTP_ALERTS: "otp-alerts",
     LENDED_MONEY_ALERTS: "lended-money-alerts",
+    DEBT_REMINDER_ALERTS: "debt-reminder-alerts",
     NEW_EXPENSE_ALERTS: "new-expense-alerts",
   };
 
@@ -170,6 +186,31 @@ export class PubSubService {
     };
 
     await this.publish(this.CHANNELS.LENDED_MONEY_ALERTS, payload);
+  }
+
+  /**
+   * Sends payment reminder email to the borrower via Redis pub/sub
+   */
+  public static async publishDebtReminderNotification(params: DebtReminderNotificationParams): Promise<void> {
+    const payload = {
+      content: {
+        email: params.email,
+        borrowerName: params.borrowerName,
+        lenderName: params.lenderName,
+        lenderEmail: params.lenderEmail,
+        initialAmount: params.initialAmount,
+        settledAmount: params.settledAmount,
+        balanceAmount: params.balanceAmount,
+        lentDate: params.lentDate,
+        dueDate: params.dueDate || "Not specified",
+        notes: params.notes || "N/A",
+        supportEmail: params.supportEmail || "mailto:support@codingworks.in",
+        subject: params.subject || `Payment Reminder: ₹${params.balanceAmount} pending to ${params.lenderName}`,
+      },
+      timestamp: dayjs().format("YYYY-MM-DD HH:mm:ss"),
+    };
+
+    await this.publish(this.CHANNELS.DEBT_REMINDER_ALERTS, payload);
   }
 
   /**

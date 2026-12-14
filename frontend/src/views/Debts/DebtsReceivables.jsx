@@ -62,6 +62,7 @@ const DebtsReceivables = () => {
     setConfirmDialog,
     requestWriteOffConfirmation,
     requestDeleteConfirmation,
+    requestSendReminderConfirmation,
     handleCopyReminder,
     executeConfirmedAction,
   } = useDebts();
@@ -71,6 +72,7 @@ const DebtsReceivables = () => {
   const columns = useDebtColumns({
     onSettle: handleOpenSettleModal,
     onCopyReminder: handleCopyReminder,
+    onSendReminder: requestSendReminderConfirmation,
     onWriteOff: requestWriteOffConfirmation,
     onDelete: requestDeleteConfirmation,
   });

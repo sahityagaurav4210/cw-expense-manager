@@ -36,6 +36,8 @@ Whether you want to ensure you stay within your monthly budget, track who owes y
 ### 💰 2. Expense & Inflow Management
 
 - **Fixed vs. Variable Tagging**: Differentiate non-negotiable commitments (rent, EMIs, insurance) from discretionary daily expenses (dining, entertainment).
+- **Payment Accounts & Cards Tracking**: Link expenses to Credit Cards, Debit Cards, or Bank Accounts, with a dedicated **Expenses via Cards & Bank Accounts** view.
+- **Pending Credit Card Dues**: A dedicated **Pending credit card dues** table that lists all unsettled credit card expenses so you never miss upcoming card bills.
 - **Digital Receipt Attachments**: Attach bills and receipts to transactions so you always have proof of purchase.
 - **Additional Monthly Inflows**: Record bonuses, freelance earnings, interest, or side income received throughout the month.
 - **Bulk Import**: Effortlessly log multiple expenses at once without entering them one by one.
@@ -45,6 +47,8 @@ Whether you want to ensure you stay within your monthly budget, track who owes y
 - **Money Lent (To Recover)**: Track amounts given to friends, colleagues, or vendors. View current balance, settled portions, and overdue reminders.
 - **Money Borrowed (To Repay)**: Keep an accurate ledger of what you owe, ensuring timely repayments and healthy relationships.
 - **Settlement Records**: Record partial or full payments made or received via Cash, UPI, or Bank Transfer.
+- **One-Click Email Payment Reminders**: Send formatted email payment reminders directly from the action column for unsettled receivables, powered by the automated notification service.
+- **Bad Debt Write-Off**: Mark unrecovered lent balances as written off with optional automatic expense logging.
 - **Health Indicators**: Real-time recovery and repayment ratio bars showing your overall loan settlement progress.
 
 ### 📄 4. Formal Financial Audit Statements & PDF Export
