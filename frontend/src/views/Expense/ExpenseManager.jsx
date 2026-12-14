@@ -33,10 +33,12 @@ const ExpenseManager = () => {
   const {
     expenses,
     accountExpenses,
+    creditCardExpenses,
     categories,
     paymentAccounts,
     loading,
     accountLoading,
+    creditCardLoading,
     // Pagination & MRT state
     pagination,
     setPagination,
@@ -57,6 +59,16 @@ const ExpenseManager = () => {
     accountSearchText,
     setAccountSearchText,
     accountTotalRecords,
+    // Pending Credit Card Dues MRT state
+    creditCardPagination,
+    setCreditCardPagination,
+    creditCardSorting,
+    setCreditCardSorting,
+    creditCardColumnFilters,
+    setCreditCardColumnFilters,
+    creditCardSearchText,
+    setCreditCardSearchText,
+    creditCardTotalRecords,
     // Period & Budget Filtering
     selectedBudgetId,
     selectedMonth,
@@ -151,6 +163,29 @@ const ExpenseManager = () => {
       sorting,
       columnFilters,
       globalFilter: searchText,
+    },
+  });
+
+  const creditCardTable = useMaterialReactTable({
+    ...sharedTableOptions,
+    data: creditCardExpenses,
+    rowCount: creditCardTotalRecords,
+    onPaginationChange: setCreditCardPagination,
+    onSortingChange: setCreditCardSorting,
+    onColumnFiltersChange: (updater) => {
+      setCreditCardColumnFilters(updater);
+      setCreditCardPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
+    onGlobalFilterChange: (updater) => {
+      setCreditCardSearchText(updater);
+      setCreditCardPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
+    state: {
+      isLoading: creditCardLoading,
+      pagination: creditCardPagination,
+      sorting: creditCardSorting,
+      columnFilters: creditCardColumnFilters,
+      globalFilter: creditCardSearchText,
     },
   });
 
@@ -315,10 +350,16 @@ const ExpenseManager = () => {
         </Stack>
 
         <Typography variant="body2" color="text.secondary" my={1} sx={{ pl: 1, fontWeight: 700 }}>
-          All expenses
+          All expenses ({expenses?.length ?? 0})
         </Typography>
 
         <MaterialReactTable table={table} />
+
+        <Typography variant="body2" color="text.secondary" mt={3} mb={1} sx={{ pl: 1, fontWeight: 700 }}>
+          Pending credit card dues ({creditCardTotalRecords})
+        </Typography>
+
+        <MaterialReactTable table={creditCardTable} />
 
         <Typography variant="body2" color="text.secondary" mt={3} mb={1} sx={{ pl: 1, fontWeight: 700 }}>
           Expenses via Cards &amp; Bank Accounts ({accountTotalRecords})

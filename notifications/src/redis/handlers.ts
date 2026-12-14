@@ -317,6 +317,86 @@ export async function handleLendedMoneyNotification(
   }
 }
 
+export async function handleDebtReminderNotification(
+  message: string,
+): Promise<void> {
+  const logger = LoggerManager.getInstance();
+
+  try {
+    const payload = JSON.parse(message);
+    const { content } = payload || {};
+    const {
+      email,
+      borrowerName,
+      lenderName,
+      lenderEmail,
+      initialAmount,
+      settledAmount,
+      balanceAmount,
+      lentDate,
+      dueDate,
+      notes,
+      supportEmail,
+      subject,
+    } = content || {};
+
+    if (
+      !email ||
+      !borrowerName ||
+      !lenderName ||
+      !lenderEmail ||
+      !initialAmount ||
+      settledAmount === undefined ||
+      settledAmount === null ||
+      !balanceAmount ||
+      !lentDate ||
+      !supportEmail ||
+      !subject
+    ) {
+      logger.warn(
+        "Received debt reminder notification message with missing fields:",
+        payload,
+      );
+      return;
+    }
+
+    const template = (
+      await fs.readFile("./templates/debtReminderNotification.html", "utf-8")
+    )
+      .toString()
+      .replaceAll("{{subject}}", subject)
+      .replaceAll("{{borrowerName}}", borrowerName)
+      .replaceAll("{{lenderName}}", lenderName)
+      .replaceAll("{{lenderEmail}}", lenderEmail)
+      .replaceAll("{{initialAmount}}", String(initialAmount))
+      .replaceAll("{{settledAmount}}", String(settledAmount))
+      .replaceAll("{{balanceAmount}}", String(balanceAmount))
+      .replaceAll("{{lentDate}}", lentDate)
+      .replaceAll("{{dueDate}}", dueDate || "Not specified")
+      .replaceAll("{{notes}}", notes || "N/A")
+      .replaceAll("{{supportEmail}}", supportEmail);
+
+    const transporter = NodeMailer.getInstance();
+    const mailOptions = {
+      from: `Coding Works <${NodeMailer.SMTPConfig.user}>`,
+      to: email,
+      subject,
+      text: `Hi ${borrowerName}, this is a friendly reminder from ${lenderName} (${lenderEmail}) regarding your outstanding balance of ₹${balanceAmount} (lent on ${lentDate}).`,
+      html: template,
+    };
+
+    await transporter.sendMail(mailOptions);
+    logger.info(
+      `Mail sent successfully to ${email} for debt payment reminder.`,
+    );
+  } catch (error) {
+    logger.error(
+      "Error occurred while sending debt payment reminder notification:",
+      error,
+    );
+  }
+}
+
 export async function handleNewExpenseNotification(
   message: string,
 ): Promise<void> {

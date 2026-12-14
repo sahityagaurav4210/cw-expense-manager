@@ -151,4 +151,31 @@ export class DebtController {
         .json({ status: "error", message: (err as Error).message });
     }
   }
+
+  public static async sendReminder(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ status: "error", message: "Unauthorized" });
+      }
+
+      const debtId = parseInt(req.params.id, 10);
+      if (isNaN(debtId)) {
+        return res
+          .status(400)
+          .json({ status: "error", message: "Invalid record ID." });
+      }
+
+      const result = await DebtService.sendPaymentReminder(userId, debtId);
+      return res.status(200).json({
+        status: "success",
+        message: result.message,
+        data: { email: result.email },
+      });
+    } catch (err) {
+      return res
+        .status(400)
+        .json({ status: "error", message: (err as Error).message });
+    }
+  }
 }

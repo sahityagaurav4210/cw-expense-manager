@@ -2,6 +2,7 @@ import { Redis } from "ioredis";
 import { RedisConstants } from "../constants.js";
 import { LoggerManager } from "../config/index.js";
 import {
+  handleDebtReminderNotification,
   handleFailedLoginUpdates,
   handleLendedMoneyNotification,
   handleLoginUpdates,
@@ -27,6 +28,7 @@ export class Subscriber {
     await this.instance.subscribe(RedisConstants.WELCOME_EMAIL_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.OTP_EMAIL_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.LENDED_MONEY_NOTIFICATION_CHANNEL_NAME);
+    await this.instance.subscribe(RedisConstants.DEBT_REMINDER_NOTIFICATION_CHANNEL_NAME);
     await this.instance.subscribe(RedisConstants.NEW_EXPENSE_NOTIFICATION_CHANNEL_NAME);
     logger.info("Subscribed to all channels successfully.");
   }
@@ -88,6 +90,10 @@ export class Subscriber {
 
           case RedisConstants.LENDED_MONEY_NOTIFICATION_CHANNEL_NAME:
             await handleLendedMoneyNotification(message);
+            break;
+
+          case RedisConstants.DEBT_REMINDER_NOTIFICATION_CHANNEL_NAME:
+            await handleDebtReminderNotification(message);
             break;
 
           case RedisConstants.NEW_EXPENSE_NOTIFICATION_CHANNEL_NAME:
