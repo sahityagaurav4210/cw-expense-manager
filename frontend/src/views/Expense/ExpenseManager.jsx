@@ -369,7 +369,7 @@ const ExpenseManager = () => {
         <MaterialReactTable table={accountTable} />
 
         {/* Create / Edit Single Expense Dialog */}
-        {modelOpen && (
+        {modalOpen && (
           <CreateExpenseDialog
             open={modalOpen}
             onClose={handleCloseModal}
