@@ -151,7 +151,7 @@ export const useContacts = () => {
     setPhotoPreview(null);
   };
 
-  const handleSubmitCreate = async (e) => {
+  const handleSubmitCreate = (e) => {
     e.preventDefault();
     if (submitting) return;
     const result = contactZodSchema.safeParse(formData);
@@ -165,6 +165,18 @@ export const useContacts = () => {
       return;
     }
 
+    setConfirmDialog({
+      open: true,
+      heading: "Confirm Contact Creation",
+      text: `Are you sure you want to add "${formData.name}" to your contacts?`,
+      targetContact: null,
+      mode: "create",
+      loading: false,
+    });
+  };
+
+  const executeConfirmedCreate = async () => {
+    setConfirmDialog((prev) => ({ ...prev, loading: true }));
     setSubmitting(true);
     try {
       const payload = new FormData();
@@ -182,6 +194,14 @@ export const useContacts = () => {
 
       await createContactApi(payload);
       showAlert(`Contact "${formData.name}" created successfully.`, "success");
+      setConfirmDialog({
+        open: false,
+        heading: "",
+        text: "",
+        targetContact: null,
+        mode: null,
+        loading: false,
+      });
       handleCloseCreateModal();
       fetchContacts();
     } catch (err) {
@@ -189,6 +209,7 @@ export const useContacts = () => {
         err.response?.data?.message || "Failed to create contact.",
         "error"
       );
+      setConfirmDialog((prev) => ({ ...prev, loading: false }));
     } finally {
       setSubmitting(false);
     }
@@ -328,6 +349,7 @@ export const useContacts = () => {
     setConfirmDialog,
     requestDeleteConfirmation,
     executeConfirmedDelete,
+    executeConfirmedCreate,
     handleToggleFavorite,
   };
 };

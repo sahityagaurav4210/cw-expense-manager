@@ -11,6 +11,7 @@ import {
   Autocomplete,
   Alert,
   Divider,
+  InputAdornment,
   useTheme,
 } from '@mui/material';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
@@ -23,8 +24,10 @@ import PaperComponent from '../core/PaperComponent';
 import FileUploaderV2 from '../core/FileUploaderV2';
 import AppDialogTitle from '../core/AppDialogTitle';
 import OptionCard from '../core/OptionCard';
+import FieldInfoTooltip from '../core/FieldInfoTooltip';
 import useAppCss from '../../hooks/useAppCss';
 import Notes from '../core/Notes';
+import { CREATE_EXPENSE_TOOLTIPS } from '../../app/tooltips/createExpenseDialog';
 
 const PAYMENT_MODES = ['Cash', 'UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Bank Transfer'];
 
@@ -63,6 +66,7 @@ const CreateExpenseDialog = ({
   const selectedCategory = activeCategories.find((c) => String(c.id) === String(formData.category_id)) || null;
   const selectedPaymentAccount =
     paymentAccounts.find((acc) => String(acc.id) === String(formData.payment_account_id)) || null;
+  const isCashPayment = (formData.payment_mode || 'Cash') === 'Cash';
   const { RequiredFieldCss } = useAppCss();
 
   return (
@@ -93,9 +97,24 @@ const CreateExpenseDialog = ({
               required
               value={formData.name}
               onChange={handleChange('name')}
+              onBlur={() => {
+                if (typeof formData.name === 'string') {
+                  const trimmed = formData.name.trim();
+                  if (trimmed !== formData.name) {
+                    handleChange('name')({ target: { value: trimmed } });
+                  }
+                }
+              }}
               error={Boolean(errors.name)}
-              helperText={errors.name || '3–100 chars (letters, numbers, (), etc.)'}
+              helperText={errors.name || 'Enter a short title for this expense (e.g., Groceries, Electricity Bill)'}
               inputProps={{ minLength: 3, maxLength: 100 }}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.name} />
+                  </InputAdornment>
+                ),
+              }}
               sx={RequiredFieldCss}
             />
 
@@ -108,11 +127,15 @@ const CreateExpenseDialog = ({
               value={formData.short_description || ''}
               onChange={handleChange('short_description')}
               error={Boolean(errors.short_description)}
-              helperText={
-                errors.short_description ||
-                `${(formData.short_description || '').length}/250 chars (allowed: , - / ( ) . _ & ₹ # *)`
-              }
+              helperText={errors.short_description || 'Add any brief note or details about this expense'}
               inputProps={{ maxLength: 250 }}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.short_description} />
+                  </InputAdornment>
+                ),
+              }}
             />
 
             {/* Expense Amount */}
@@ -126,6 +149,13 @@ const CreateExpenseDialog = ({
               onKeyDown={handleKeyDownNumber}
               error={Boolean(errors.amount)}
               helperText={errors.amount || 'Numbers only, no scientific notation'}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.amount} />
+                  </InputAdornment>
+                ),
+              }}
               sx={RequiredFieldCss}
             />
 
@@ -136,9 +166,22 @@ const CreateExpenseDialog = ({
               fullWidth
               required
               value={formData.payment_mode || 'Cash'}
-              onChange={handleChange('payment_mode')}
+              onChange={(e) => {
+                handleChange('payment_mode')(e);
+                if (e.target.value === 'Cash') {
+                  handleChange('payment_account_id')({ target: { value: '' } });
+                  handleChange('transaction_ref_no')({ target: { value: '' } });
+                }
+              }}
               error={Boolean(errors.payment_mode)}
               helperText={errors.payment_mode || 'Choose how this expense was paid'}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end" sx={{ mr: 2.5 }}>
+                    <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.payment_mode} />
+                  </InputAdornment>
+                ),
+              }}
               sx={RequiredFieldCss}
             >
               {PAYMENT_MODES.map((mode) => (
@@ -150,12 +193,13 @@ const CreateExpenseDialog = ({
 
             {/* Bank Account / Card (Optional) */}
             <Autocomplete
+              disabled={isCashPayment}
               options={paymentAccounts}
               getOptionLabel={(option) =>
                 `${option.bank_name} (${option.account_number}) — ${ACCOUNT_TYPE_LABELS[option.type] || option.type}`
               }
               isOptionEqualToValue={(option, value) => String(option.id) === String(value.id)}
-              value={selectedPaymentAccount}
+              value={isCashPayment ? null : selectedPaymentAccount}
               onChange={(event, newValue) => {
                 handleChange('payment_account_id')({
                   target: { value: newValue ? String(newValue.id) : '' },
@@ -167,7 +211,26 @@ const CreateExpenseDialog = ({
                   {...params}
                   label="Bank Account / Card (Optional)"
                   error={Boolean(errors.payment_account_id)}
-                  helperText={errors.payment_account_id || 'Select from your saved bank accounts or cards'}
+                  helperText={
+                    isCashPayment
+                      ? 'Not applicable for Cash payments'
+                      : errors.payment_account_id || 'Select from your saved bank accounts or cards'
+                  }
+                  InputProps={{
+                    ...params.InputProps,
+                    endAdornment: (
+                      <>
+                        {params.InputProps.endAdornment}
+                        <FieldInfoTooltip
+                          title={
+                            isCashPayment
+                              ? CREATE_EXPENSE_TOOLTIPS.payment_account_id_cash
+                              : CREATE_EXPENSE_TOOLTIPS.payment_account_id
+                          }
+                        />
+                      </>
+                    ),
+                  }}
                 />
               )}
             />
@@ -177,11 +240,29 @@ const CreateExpenseDialog = ({
               label="Transaction Number / UPI Reference No. (Optional)"
               type="text"
               fullWidth
-              value={formData.transaction_ref_no || ''}
+              disabled={isCashPayment}
+              value={isCashPayment ? '' : formData.transaction_ref_no || ''}
               onChange={handleChange('transaction_ref_no')}
               error={Boolean(errors.transaction_ref_no)}
-              helperText={errors.transaction_ref_no || 'Optional transaction ID or UPI reference number (max 100 chars)'}
+              helperText={
+                isCashPayment
+                  ? 'Not applicable for Cash payments'
+                  : errors.transaction_ref_no || 'Optional transaction ID or UPI reference number (max 100 chars)'
+              }
               inputProps={{ maxLength: 100 }}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <FieldInfoTooltip
+                      title={
+                        isCashPayment
+                          ? CREATE_EXPENSE_TOOLTIPS.transaction_ref_no_cash
+                          : CREATE_EXPENSE_TOOLTIPS.transaction_ref_no
+                      }
+                    />
+                  </InputAdornment>
+                ),
+              }}
             />
 
             {/* Credit Card Spend Alert */}
@@ -197,16 +278,19 @@ const CreateExpenseDialog = ({
 
             {/* Credit Card Bill Payment Option Card */}
             {formData.payment_mode !== 'Credit Card' && (
-              <OptionCard
-                checked={Boolean(formData.is_cc_payment)}
-                onClick={() =>
-                  handleChange('is_cc_payment')({
-                    target: { type: 'checkbox', checked: !formData.is_cc_payment },
-                  })
-                }
-                label="This is a Credit Card Bill Payment (Settles pending CC dues)"
-                sx={{ width: '100%', py: 1 }}
-              />
+              <Box display="flex" alignItems="center" gap={1}>
+                <OptionCard
+                  checked={Boolean(formData.is_cc_payment)}
+                  onClick={() =>
+                    handleChange('is_cc_payment')({
+                      target: { type: 'checkbox', checked: !formData.is_cc_payment },
+                    })
+                  }
+                  label="This is a Credit Card Bill Payment (Settles pending CC dues)"
+                  sx={{ width: '100%', py: 1 }}
+                />
+                <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.is_cc_payment} />
+              </Box>
             )}
 
             {formData.is_cc_payment && formData.payment_mode !== 'Credit Card' && (
@@ -229,7 +313,20 @@ const CreateExpenseDialog = ({
                 });
               }}
               renderInput={(params) => (
-                <TextField {...params} label="Expense Category (Optional)" helperText="Defaults to Not Defined option" />
+                <TextField
+                  {...params}
+                  label="Expense Category (Optional)"
+                  helperText="Defaults to Not Defined option"
+                  InputProps={{
+                    ...params.InputProps,
+                    endAdornment: (
+                      <>
+                        {params.InputProps.endAdornment}
+                        <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.category_id} />
+                      </>
+                    ),
+                  }}
+                />
               )}
             />
 
@@ -243,6 +340,13 @@ const CreateExpenseDialog = ({
               onChange={handleChange('type')}
               error={Boolean(errors.type)}
               helperText={errors.type}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end" sx={{ mr: 2.5 }}>
+                    <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.type} />
+                  </InputAdornment>
+                ),
+              }}
               sx={RequiredFieldCss}
             >
               <MenuItem value="Fixed">Fixed Expense</MenuItem>
@@ -261,7 +365,17 @@ const CreateExpenseDialog = ({
                 });
               }}
               slotProps={{
-                textField: { fullWidth: true, size: 'small' },
+                textField: {
+                  fullWidth: true,
+                  size: 'small',
+                  InputProps: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.expense_date} />
+                      </InputAdornment>
+                    ),
+                  },
+                },
               }}
             />
 
@@ -283,8 +397,8 @@ const CreateExpenseDialog = ({
                 }
                 sx={{ borderRadius: 2 }}
               >
-                No budget found for <strong>{dayjs(targetDate).format('MMMM YYYY')}</strong> ({targetDate}). Please
-                create a budget for this period first before adding an expense.
+                No budget found for <strong>{dayjs(targetDate).format('MMMM YYYY')}</strong> ({targetDate}). Please create a
+                budget for this period first before adding an expense.
               </Alert>
             )}
 

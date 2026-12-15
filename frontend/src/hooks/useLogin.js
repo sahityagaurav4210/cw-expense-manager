@@ -58,6 +58,7 @@ export const useLogin = () => {
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (loading) return;
     setErrors({});
 
     const result = loginZodSchema.safeParse(formData);
