@@ -1,15 +1,12 @@
-import { useState, useEffect, useCallback } from "react";
-import dayjs from "dayjs";
-import {
-  getPaginatedExpensesApi,
-  deleteExpenseApi,
-} from "../services/expense.service";
-import { getCategoriesApi } from "../services/category.service";
-import { getUserPaymentAccountsApi } from "../services/user.service";
-import { useUI } from "../context/UIContext";
-import { useCreateExpenseDialog } from "./useCreateExpenseDialog";
-import { useBulkExpenseDialog } from "./useBulkExpenseDialog";
-import useAppMRTPagination from "./core/useAppMRTPagination";
+import { useState, useEffect, useCallback } from 'react';
+import dayjs from 'dayjs';
+import { getPaginatedExpensesApi, deleteExpenseApi } from '../services/expense.service';
+import { getCategoriesApi } from '../services/category.service';
+import { getUserPaymentAccountsApi } from '../services/user.service';
+import { useUI } from '../context/UIContext';
+import { useCreateExpenseDialog } from './useCreateExpenseDialog';
+import { useBulkExpenseDialog } from './useBulkExpenseDialog';
+import useAppMRTPagination from './core/useAppMRTPagination';
 
 export const useExpense = () => {
   const { showAlert } = useUI();
@@ -24,18 +21,19 @@ export const useExpense = () => {
   const [loading, setLoading] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
   const [creditCardLoading, setCreditCardLoading] = useState(false);
+  const [totalExpenseCount, setTotalExpenseCount] = useState(0);
 
   // Approach 1 - Budget Period Filtering states
-  const [selectedBudgetId, setSelectedBudgetId] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState(dayjs().format("YYYY-MM"));
+  const [selectedBudgetId, setSelectedBudgetId] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(dayjs().format('YYYY-MM'));
   const [availableBudgets, setAvailableBudgets] = useState([]);
   const [budgetsLoaded, setBudgetsLoaded] = useState(false);
   const [activeBudget, setActiveBudget] = useState(null);
 
   const [confirmDialog, setConfirmDialog] = useState({
     open: false,
-    heading: "",
-    text: "",
+    heading: '',
+    text: '',
     actionType: null, // 'CREATE' | 'UPDATE' | 'DELETE' | 'BULK_CREATE'
     targetExpense: null,
     loading: false,
@@ -45,15 +43,15 @@ export const useExpense = () => {
     (basePayload) => {
       const payload = {
         ...basePayload,
-        budgetId: selectedBudgetId || "active",
+        budgetId: selectedBudgetId || 'active',
       };
-      if (selectedBudgetId === "month" && selectedMonth) {
-        payload.from_date = dayjs(selectedMonth).startOf("month").format("YYYY-MM-DD");
-        payload.to_date = dayjs(selectedMonth).endOf("month").format("YYYY-MM-DD");
+      if (selectedBudgetId === 'month' && selectedMonth) {
+        payload.from_date = dayjs(selectedMonth).startOf('month').format('YYYY-MM-DD');
+        payload.to_date = dayjs(selectedMonth).endOf('month').format('YYYY-MM-DD');
       }
       return payload;
     },
-    [selectedBudgetId, selectedMonth]
+    [selectedBudgetId, selectedMonth],
   );
 
   const fetchData = useCallback(async () => {
@@ -68,6 +66,7 @@ export const useExpense = () => {
 
       setExpenses(expRes.data || []);
       mrtPagination.setTotalRecords(expRes.totalRecords || 0);
+      setTotalExpenseCount(expRes?.totalRecords ?? 0);
       setBudgetsLoaded(true);
       if (expRes.availableBudgets) {
         setAvailableBudgets(expRes.availableBudgets);
@@ -78,16 +77,11 @@ export const useExpense = () => {
       setCategories(catRes.data || []);
       setPaymentAccounts(accRes.data || []);
     } catch (err) {
-      showAlert(err.response?.data?.message || "Failed to load expenses data.", "error");
+      showAlert(err.response?.data?.message || 'Failed to load expenses data.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [
-    buildPeriodPayload,
-    mrtPagination.buildPayload,
-    mrtPagination.setTotalRecords,
-    showAlert,
-  ]);
+  }, [buildPeriodPayload, mrtPagination.buildPayload, mrtPagination.setTotalRecords, showAlert]);
 
   const fetchAccountExpenses = useCallback(async () => {
     setAccountLoading(true);
@@ -100,16 +94,11 @@ export const useExpense = () => {
       setAccountExpenses(expRes.data || []);
       accountMrtPagination.setTotalRecords(expRes.totalRecords || 0);
     } catch (err) {
-      showAlert(err.response?.data?.message || "Failed to load card & bank account expenses.", "error");
+      showAlert(err.response?.data?.message || 'Failed to load card & bank account expenses.', 'error');
     } finally {
       setAccountLoading(false);
     }
-  }, [
-    buildPeriodPayload,
-    accountMrtPagination.buildPayload,
-    accountMrtPagination.setTotalRecords,
-    showAlert,
-  ]);
+  }, [buildPeriodPayload, accountMrtPagination.buildPayload, accountMrtPagination.setTotalRecords, showAlert]);
 
   const fetchCreditCardExpenses = useCallback(async () => {
     setCreditCardLoading(true);
@@ -122,16 +111,11 @@ export const useExpense = () => {
       setCreditCardExpenses(expRes.data || []);
       creditCardMrtPagination.setTotalRecords(expRes.totalRecords || 0);
     } catch (err) {
-      showAlert(err.response?.data?.message || "Failed to load pending credit card dues.", "error");
+      showAlert(err.response?.data?.message || 'Failed to load pending credit card dues.', 'error');
     } finally {
       setCreditCardLoading(false);
     }
-  }, [
-    buildPeriodPayload,
-    creditCardMrtPagination.buildPayload,
-    creditCardMrtPagination.setTotalRecords,
-    showAlert,
-  ]);
+  }, [buildPeriodPayload, creditCardMrtPagination.buildPayload, creditCardMrtPagination.setTotalRecords, showAlert]);
 
   const refreshAllExpenses = useCallback(() => {
     fetchData();
@@ -192,9 +176,9 @@ export const useExpense = () => {
 
   const requestDeleteConfirmation = (expense) => {
     handleConfirmRequest({
-      heading: "Delete Expense",
+      heading: 'Delete Expense',
       text: `Are you sure you want to delete expense record "${expense.name}"?`,
-      actionType: "DELETE",
+      actionType: 'DELETE',
       targetExpense: expense,
     });
   };
@@ -202,24 +186,24 @@ export const useExpense = () => {
   const executeConfirmedAction = async () => {
     setConfirmDialog((prev) => ({ ...prev, loading: true }));
     try {
-      if (confirmDialog.actionType === "CREATE") {
+      if (confirmDialog.actionType === 'CREATE') {
         await createDialog.executeCreateExpense();
-      } else if (confirmDialog.actionType === "UPDATE") {
+      } else if (confirmDialog.actionType === 'UPDATE') {
         await createDialog.executeUpdateExpense();
-      } else if (confirmDialog.actionType === "BULK_CREATE") {
+      } else if (confirmDialog.actionType === 'BULK_CREATE') {
         await bulkDialog.executeBulkCreateExpense();
-      } else if (confirmDialog.actionType === "DELETE" && confirmDialog.targetExpense) {
+      } else if (confirmDialog.actionType === 'DELETE' && confirmDialog.targetExpense) {
         await deleteExpenseApi(confirmDialog.targetExpense.id);
-        showAlert("Expense deleted successfully!", "success");
+        showAlert('Expense deleted successfully!', 'success');
         refreshAllExpenses();
       }
     } catch (err) {
-      showAlert(err.response?.data?.message || "Operation failed.", "error");
+      showAlert(err.response?.data?.message || 'Operation failed.', 'error');
     } finally {
       setConfirmDialog({
         open: false,
-        heading: "",
-        text: "",
+        heading: '',
+        text: '',
         actionType: null,
         targetExpense: null,
         loading: false,
@@ -229,6 +213,7 @@ export const useExpense = () => {
 
   return {
     expenses,
+    totalExpenseCount,
     accountExpenses,
     categories,
     paymentAccounts,

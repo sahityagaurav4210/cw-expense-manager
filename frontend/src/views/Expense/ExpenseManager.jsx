@@ -32,6 +32,7 @@ const ExpenseManager = () => {
   const { GlobalTableCss, GlobalPaperCss } = useAppCss();
   const {
     expenses,
+    totalExpenseCount,
     accountExpenses,
     creditCardExpenses,
     categories,
@@ -350,7 +351,7 @@ const ExpenseManager = () => {
         </Stack>
 
         <Typography variant="body2" color="text.secondary" my={1} sx={{ pl: 1, fontWeight: 700 }}>
-          All expenses ({expenses?.length ?? 0})
+          All expenses ({totalExpenseCount ?? 0})
         </Typography>
 
         <MaterialReactTable table={table} />
@@ -368,25 +369,27 @@ const ExpenseManager = () => {
         <MaterialReactTable table={accountTable} />
 
         {/* Create / Edit Single Expense Dialog */}
-        <CreateExpenseDialog
-          open={modalOpen}
-          onClose={handleCloseModal}
-          isEdit={isEdit}
-          editingExpense={editingExpense}
-          formData={formData}
-          errors={errors}
-          categories={categories}
-          paymentAccounts={paymentAccounts}
-          availableBudgets={availableBudgets}
-          budgetsLoaded={budgetsLoaded}
-          billFile={billFile}
-          setBillFile={setBillFile}
-          setIsBillReady={setIsBillReady}
-          setCaptchaId={setCaptchaId}
-          handleChange={handleChange}
-          handleKeyDownNumber={handleKeyDownNumber}
-          onSubmit={requestCreateConfirmation}
-        />
+        {modelOpen && (
+          <CreateExpenseDialog
+            open={modalOpen}
+            onClose={handleCloseModal}
+            isEdit={isEdit}
+            editingExpense={editingExpense}
+            formData={formData}
+            errors={errors}
+            categories={categories}
+            paymentAccounts={paymentAccounts}
+            availableBudgets={availableBudgets}
+            budgetsLoaded={budgetsLoaded}
+            billFile={billFile}
+            setBillFile={setBillFile}
+            setIsBillReady={setIsBillReady}
+            setCaptchaId={setCaptchaId}
+            handleChange={handleChange}
+            handleKeyDownNumber={handleKeyDownNumber}
+            onSubmit={requestCreateConfirmation}
+          />
+        )}
 
         {/* Bulk Expense Creation Dialog */}
         <BulkExpenseDialog

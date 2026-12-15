@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 import {
   Box,
   Container,
@@ -14,17 +14,17 @@ import {
   Divider,
   useTheme,
   Stack,
-} from "@mui/material";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { useLogin } from "../../hooks/useLogin";
-import CaptchaComponent from "../../components/core/CaptchaComponent";
-import OTPWrapper from "../../components/core/OTPWrapper";
-import { Link as RouterLink } from "react-router-dom";
-import NavbarLogo from "../../components/core/NavbarLogo";
-import { Email, Key, LoginOutlined } from "@mui/icons-material";
-import useAppCss from "../../hooks/useAppCss";
-import Notes from "../../components/core/Notes";
+} from '@mui/material';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import { useLogin } from '../../hooks/useLogin';
+import CaptchaComponent from '../../components/core/CaptchaComponent';
+import OTPWrapper from '../../components/core/OTPWrapper';
+import { Link as RouterLink } from 'react-router-dom';
+import NavbarLogo from '../../components/core/NavbarLogo';
+import { Email, Key, LoginOutlined } from '@mui/icons-material';
+import useAppCss from '../../hooks/useAppCss';
+import Notes from '../../components/core/Notes';
 
 const Login = () => {
   const theme = useTheme();
@@ -53,42 +53,31 @@ const Login = () => {
   return (
     <Box
       sx={{
-        width: "100%",
-        minHeight: "calc(100vh - 80px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
+        width: '100%',
+        minHeight: 'calc(100vh - 80px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         py: { xs: 3, sm: 6 },
         px: { xs: 2, sm: 3 },
       }}
     >
-      <Container maxWidth="xs" sx={{ p: "0 !important" }}>
+      <Container maxWidth="xs" sx={{ p: '0 !important' }}>
         <Paper
           elevation={4}
           sx={{
             p: { xs: 2.5, sm: 4 },
             borderRadius: 3,
-            width: "100%",
-            transition: "all 0.3s ease",
+            width: '100%',
+            transition: 'all 0.3s ease',
           }}
         >
-          {step === "CREDENTIALS" ? (
+          {step === 'CREDENTIALS' ? (
             /* STEP 1: CREDENTIALS & CAPTCHA */
             <>
-              <Box
-                display="flex"
-                flexDirection="column"
-                alignItems="center"
-                mb={3}
-              >
-                <Divider sx={{ width: "100%" }}>
-                  <NavbarLogo
-                    alt="Expense Manager"
-                    src="/logo.png"
-                    height={96}
-                    hidePadding
-                    hideTooltip
-                  />
+              <Box display="flex" flexDirection="column" alignItems="center" mb={3}>
+                <Divider sx={{ width: '100%' }}>
+                  <NavbarLogo alt="Expense Manager" src="/logo.png" height={96} hidePadding hideTooltip />
                 </Divider>
 
                 <Typography variant="h5" fontWeight={700} color="primary.main">
@@ -110,7 +99,7 @@ const Login = () => {
                       fullWidth
                       required
                       value={formData.email}
-                      onChange={handleChange("email")}
+                      onChange={handleChange('email')}
                       error={Boolean(errors.email)}
                       helperText={errors.email}
                       InputProps={{
@@ -129,11 +118,11 @@ const Login = () => {
                   <Grid item xs={12}>
                     <TextField
                       label="Password"
-                      type={showPassword ? "text" : "password"}
+                      type={showPassword ? 'text' : 'password'}
                       fullWidth
                       required
                       value={formData.password}
-                      onChange={handleChange("password")}
+                      onChange={handleChange('password')}
                       error={Boolean(errors.password)}
                       helperText={errors.password}
                       InputProps={{
@@ -146,11 +135,7 @@ const Login = () => {
                               edge="end"
                               size="small"
                             >
-                              {showPassword ? (
-                                <VisibilityOff fontSize="small" />
-                              ) : (
-                                <Visibility fontSize="small" />
-                              )}
+                              {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
                             </IconButton>
                           </InputAdornment>
                         ),
@@ -168,7 +153,7 @@ const Login = () => {
                   <Grid item xs={12}>
                     <CaptchaComponent
                       value={formData.captcha}
-                      onChange={handleChange("captcha")}
+                      onChange={handleChange('captcha')}
                       onCaptchaIdChange={setCaptchaId}
                       error={Boolean(errors.captcha)}
                       helperText={errors.captcha}
@@ -177,18 +162,18 @@ const Login = () => {
 
                   {/* Forgot Password Link */}
                   <Grid item xs={12}>
-                    <Stack direction="column" sx={{ alignItems: "flex-end" }}>
+                    <Stack direction="column" sx={{ alignItems: 'flex-end' }}>
                       <Link
                         component={RouterLink}
                         to="/forgot-password"
                         underline="hover"
                         sx={{
-                          fontSize: "0.775rem",
+                          fontSize: '0.775rem',
                           fontWeight: 600,
-                          color: "primary.main",
-                          transition: "color 0.15s ease-in-out",
-                          "&:hover": {
-                            color: "primary.dark",
+                          color: 'primary.main',
+                          transition: 'color 0.15s ease-in-out',
+                          '&:hover': {
+                            color: 'primary.dark',
                           },
                           mb: 0.5,
                         }}
@@ -201,12 +186,12 @@ const Login = () => {
                         to="/register"
                         underline="hover"
                         sx={{
-                          fontSize: "0.775rem",
+                          fontSize: '0.775rem',
                           fontWeight: 600,
-                          color: "primary.main",
-                          transition: "color 0.15s ease-in-out",
-                          "&:hover": {
-                            color: "primary.dark",
+                          color: 'primary.main',
+                          transition: 'color 0.15s ease-in-out',
+                          '&:hover': {
+                            color: 'primary.dark',
                           },
                         }}
                       >
@@ -222,15 +207,9 @@ const Login = () => {
                       variant="contained"
                       color="primary"
                       disabled={loading}
-                      startIcon={
-                        loading ? (
-                          <CircularProgress size={18} color="inherit" />
-                        ) : (
-                          <LoginOutlined />
-                        )
-                      }
+                      startIcon={loading ? <CircularProgress size={18} color="inherit" /> : <LoginOutlined />}
                     >
-                      {loading ? "Signing in..." : "Login"}
+                      {loading ? 'Signing in...' : 'Login'}
                     </Button>
                   </Grid>
                 </Grid>

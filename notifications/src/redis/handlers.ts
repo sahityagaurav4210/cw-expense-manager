@@ -189,6 +189,9 @@ export async function handleWelcomeEmail(message: string): Promise<void> {
   }
 }
 
+const recentOtpEmails = new Map<string, number>();
+const OTP_DEDUP_TTL_MS = 10_000;
+
 export async function handleOTP(message: string): Promise<void> {
   const logger = LoggerManager.getInstance();
 
@@ -212,6 +215,22 @@ export async function handleOTP(message: string): Promise<void> {
       );
       return;
     }
+
+    const dedupKey = `${String(email).trim().toLowerCase()}:${String(otp).trim()}`;
+    const now = Date.now();
+    const lastSentAt = recentOtpEmails.get(dedupKey);
+    if (lastSentAt && now - lastSentAt < OTP_DEDUP_TTL_MS) {
+      logger.warn(
+        `Duplicate OTP email suppressed for ${email} (sent ${now - lastSentAt}ms ago).`,
+      );
+      return;
+    }
+    recentOtpEmails.set(dedupKey, now);
+    setTimeout(() => {
+      if (recentOtpEmails.get(dedupKey) === now) {
+        recentOtpEmails.delete(dedupKey);
+      }
+    }, OTP_DEDUP_TTL_MS);
 
     const otpEmail = (await fs.readFile("./templates/otp.html", "utf-8"))
       .toString()

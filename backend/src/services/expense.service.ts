@@ -70,12 +70,16 @@ export class ExpenseService {
     }
 
     const paymentMode = data.payment_mode || 'Cash';
-    const paymentAccountId = await ExpenseService.resolveUserPaymentAccountId(
-      userId,
-      data.payment_account_id,
-    );
+    const isCashPayment = paymentMode === 'Cash';
+    const paymentAccountId = isCashPayment
+      ? null
+      : await ExpenseService.resolveUserPaymentAccountId(userId, data.payment_account_id);
     const shortDescription = data.short_description ? String(data.short_description).trim() : null;
-    const transactionRefNo = data.transaction_ref_no ? String(data.transaction_ref_no).trim() : null;
+    const transactionRefNo = isCashPayment
+      ? null
+      : data.transaction_ref_no
+        ? String(data.transaction_ref_no).trim()
+        : null;
     const expenseAmount = parseFloat(data.amount);
     const isCcPayment =
       (data.is_cc_payment === true || data.is_cc_payment === 'true') &&
@@ -102,7 +106,7 @@ export class ExpenseService {
 
     const expense = await Expense.create({
       user_id: userId,
-      name: data.name,
+      name: String(data.name).trim(),
       short_description: shortDescription || null,
       amount: expenseAmount,
       category_id: data.category_id ? parseInt(data.category_id, 10) : null,

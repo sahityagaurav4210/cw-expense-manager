@@ -58,17 +58,84 @@ export class DebtService {
       throw new Error('Please enter a valid amount greater than 0.');
     }
 
-    const debt = await Debt.create({
-      user_id: userId,
-      type: data.type === 'BORROWED' ? 'BORROWED' : 'LENT',
-      person_name: String(data.person_name).trim(),
-      contact_info: data.contact_info ? String(data.contact_info).trim() : null,
-      initial_amount: parseFloat(initialAmount.toFixed(2)),
-      settled_amount: 0,
-      lent_date: data.lent_date || dayjs().format('YYYY-MM-DD'),
-      due_date: data.due_date || null,
-      status: 'PENDING',
-      notes: data.notes ? String(data.notes).trim() : null,
+    const debtType = data.type === 'BORROWED' ? 'BORROWED' : 'LENT';
+    const lentDate = data.lent_date || dayjs().format('YYYY-MM-DD');
+    const roundedAmount = parseFloat(initialAmount.toFixed(2));
+
+    const debt = await sequelize.transaction(async (t) => {
+      const createdDebt = await Debt.create(
+        {
+          user_id: userId,
+          type: debtType,
+          person_name: String(data.person_name).trim(),
+          contact_info: data.contact_info ? String(data.contact_info).trim() : null,
+          initial_amount: roundedAmount,
+          settled_amount: 0,
+          lent_date: lentDate,
+          due_date: data.due_date || null,
+          status: 'PENDING',
+          notes: data.notes ? String(data.notes).trim() : null,
+        },
+        { transaction: t },
+      );
+
+      if (debtType === 'BORROWED') {
+        const today = dayjs();
+        const startOfMonth = today.startOf('month').format('YYYY-MM-DD');
+        const endOfMonth = today.endOf('month').format('YYYY-MM-DD');
+
+        let budget = await Budget.findOne({
+          where: {
+            user_id: userId,
+            from_date: { [Op.lte]: lentDate },
+            to_date: { [Op.gte]: lentDate },
+          },
+          transaction: t,
+        });
+
+        if (!budget) {
+          budget = await Budget.findOne({
+            where: { user_id: userId },
+            order: [
+              ['from_date', 'DESC'],
+              ['created_at', 'DESC'],
+            ],
+            transaction: t,
+          });
+        }
+
+        if (!budget) {
+          budget = await Budget.create(
+            {
+              user_id: userId,
+              amount: roundedAmount,
+              from_date: startOfMonth,
+              to_date: endOfMonth,
+            },
+            { transaction: t },
+          );
+        } else {
+          const currentAmount = parseFloat(String(budget.amount || 0));
+          budget.amount = parseFloat((currentAmount + roundedAmount).toFixed(2));
+          await budget.save({ transaction: t });
+        }
+
+        await BudgetInflow.create(
+          {
+            budget_id: budget.id,
+            user_id: userId,
+            amount: roundedAmount,
+            source: `Borrowed: ${createdDebt.person_name}`,
+            received_date: lentDate,
+            notes: createdDebt.notes
+              ? `${createdDebt.notes} (Borrowed from ${createdDebt.person_name})`
+              : `Borrowed money from ${createdDebt.person_name}`,
+          },
+          { transaction: t },
+        );
+      }
+
+      return createdDebt;
     });
 
     if (debt.type === 'LENT') {
@@ -297,10 +364,58 @@ export class DebtService {
         );
       }
 
-      return { debt, settlement };
+      return { debt, settlement, paymentAmount };
     });
 
-    return result;
+    if (result.debt.type === 'LENT') {
+      try {
+        const borrowerEmail = await this.resolveBorrowerEmail(userId, result.debt, data.email);
+        if (borrowerEmail) {
+          const lender = await User.findByPk(userId, {
+            attributes: ['id', 'name', 'email'],
+          });
+
+          const initialAmt = parseFloat(String(result.debt.initial_amount || 0));
+          const settledAmt = parseFloat(String(result.debt.settled_amount || 0));
+          const balanceAmt = Math.max(0, initialAmt - settledAmt);
+          const isFullSettlement = result.debt.status === 'SETTLED' || balanceAmt <= 0;
+
+          const formatInr = (val: number) =>
+            val.toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            });
+
+          const formattedPayment = formatInr(result.paymentAmount);
+          const formattedInitial = formatInr(initialAmt);
+          const formattedSettled = formatInr(settledAmt);
+          const formattedBalance = formatInr(balanceAmt);
+
+          await PubSubService.publishDebtReminderNotification({
+            email: borrowerEmail,
+            borrowerName: result.debt.person_name,
+            lenderName: lender?.name || 'Expense Manager User',
+            lenderEmail: lender?.email || 'N/A',
+            initialAmount: formattedInitial,
+            settledAmount: formattedSettled,
+            balanceAmount: formattedBalance,
+            lentDate: dayjs(result.debt.lent_date).format('DD MMM YYYY'),
+            dueDate: result.debt.due_date ? dayjs(result.debt.due_date).format('DD MMM YYYY') : 'Not specified',
+            notes: isFullSettlement
+              ? `You have repaid the full amount of ₹${formattedInitial}. Your lended balance is now completely settled.`
+              : `You have repaid ₹${formattedPayment} toward your lended amount. Remaining balance: ₹${formattedBalance}.`,
+            supportEmail: 'mailto:support@codingworks.in',
+            subject: isFullSettlement
+              ? `Full Repayment Confirmed: ₹${formattedInitial} settled with ${lender?.name || 'Expense Manager'}`
+              : `Repayment Confirmed: ₹${formattedPayment} received by ${lender?.name || 'Expense Manager'}`,
+          });
+        }
+      } catch (notifyErr) {
+        logger.warn(`Failed to send debt recovery email for debt #${result.debt.id}: ${(notifyErr as Error).message}`);
+      }
+    }
+
+    return { debt: result.debt, settlement: result.settlement };
   }
 
   public static async writeOffDebt(userId: number, debtId: number, recordAsExpense: boolean = true) {

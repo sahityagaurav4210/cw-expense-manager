@@ -73,6 +73,7 @@ const ContactsManager = () => {
     setConfirmDialog,
     requestDeleteConfirmation,
     executeConfirmedDelete,
+    executeConfirmedCreate,
     handleToggleFavorite,
   } = useContacts();
 
@@ -203,23 +204,28 @@ const ContactsManager = () => {
         submitting={submitting}
       />
 
-      {/* Confirmation Dialog for Delete */}
+      {/* Confirmation Dialog for Create / Delete */}
       <ConfirmationDialog
         open={confirmDialog.open}
         heading={confirmDialog.heading}
         text={confirmDialog.text}
         isLoading={confirmDialog.loading}
-        onSuccess={executeConfirmedDelete}
+        onSuccess={
+          confirmDialog.mode === "create"
+            ? executeConfirmedCreate
+            : executeConfirmedDelete
+        }
         onCancel={() =>
           setConfirmDialog({
             open: false,
             heading: "",
             text: "",
             targetContact: null,
+            mode: null,
             loading: false,
           })
         }
-        okBtnTxt="Yes, Delete"
+        okBtnTxt={confirmDialog.mode === "create" ? "Yes, Add Contact" : "Yes, Delete"}
       />
     </Paper>
   );
