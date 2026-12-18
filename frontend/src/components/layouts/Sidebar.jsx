@@ -181,20 +181,26 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
 
           const groupButton = (
             <ListItemButton
+              selected={isChildSelected}
               onClick={() => toggleGroup(groupKey)}
               sx={{
                 mx: expanded ? 1 : 0.5,
                 px: expanded ? 2 : 0,
                 justifyContent: expanded ? 'flex-start' : 'center',
                 borderRadius: 2,
-                color: isChildSelected ? 'primary.main' : 'inherit',
+                '&.Mui-selected': {
+                  bgcolor: 'primary.main',
+                  color: '#fff',
+                  '& .MuiListItemIcon-root': { color: '#fff' },
+                  '&:hover': { bgcolor: 'primary.hover' },
+                },
                 transition: 'margin 0.3s, padding 0.3s',
               }}
             >
               <ListItemIcon
                 sx={{
                   minWidth: expanded ? 40 : 'auto',
-                  color: 'primary.main',
+                  color: isChildSelected ? '#fff' : 'primary.main',
                   justifyContent: 'center',
                 }}
               >

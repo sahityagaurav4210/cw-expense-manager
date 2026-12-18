@@ -5,6 +5,11 @@ export const getDebtsApi = async () => {
   return response.data;
 };
 
+export const getDebtByIdApi = async (id) => {
+  const response = await axiosInstance.get(`/debts/${id}`);
+  return response.data;
+};
+
 export const createDebtApi = async (debtData) => {
   const response = await axiosInstance.post("/debts", debtData);
   return response.data;

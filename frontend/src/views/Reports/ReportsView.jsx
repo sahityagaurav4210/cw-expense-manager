@@ -51,6 +51,7 @@ import FinancialYearSelector, {
 import useAppCss from '../../hooks/css/useAppCss';
 import useMobile from '../../hooks/core/useMobile';
 import { Download, ExpandMore, Preview } from '@mui/icons-material';
+import PagePaper from '../../components/core/PagePaper';
 
 const ReportsView = () => {
   const { GlobalPaperCss } = useAppCss();
@@ -81,9 +82,7 @@ const ReportsView = () => {
       const fromLabel = dayjs(b.from_date).format('DD-MM-YYYY');
       const toLabel = dayjs(b.to_date).format('DD-MM-YYYY');
       const periodText = `${fromLabel} to ${toLabel}`;
-      const isActive =
-        !today.isBefore(dayjs(b.from_date), 'day') &&
-        !today.isAfter(dayjs(b.to_date), 'day');
+      const isActive = !today.isBefore(dayjs(b.from_date), 'day') && !today.isAfter(dayjs(b.to_date), 'day');
       return {
         label: isActive ? `${periodText} (Active)` : periodText,
         displayMonth: periodText,
@@ -145,10 +144,7 @@ const ReportsView = () => {
     const targetMonth = financialMonth || dayjs().format('YYYY-MM');
     const targetBudgetId = hasBudgetOptions ? financialBudgetId || defaultBudgetId : undefined;
     try {
-      const response = await downloadStatementPdfApi(
-        targetBudgetId ? undefined : targetMonth,
-        targetBudgetId,
-      );
+      const response = await downloadStatementPdfApi(targetBudgetId ? undefined : targetMonth, targetBudgetId);
       const blob = new Blob([response.data], {
         type: response.headers['content-type'] || 'application/pdf',
       });
@@ -183,10 +179,7 @@ const ReportsView = () => {
     const targetMonth = paymentModesMonth || dayjs().format('YYYY-MM');
     const targetBudgetId = hasBudgetOptions ? paymentModesBudgetId || defaultBudgetId : undefined;
     try {
-      const response = await downloadPaymentModesPdfApi(
-        targetBudgetId ? undefined : targetMonth,
-        targetBudgetId,
-      );
+      const response = await downloadPaymentModesPdfApi(targetBudgetId ? undefined : targetMonth, targetBudgetId);
       const blob = new Blob([response.data], {
         type: response.headers['content-type'] || 'application/pdf',
       });
@@ -221,10 +214,7 @@ const ReportsView = () => {
     const targetMonth = bankAccountsMonth || dayjs().format('YYYY-MM');
     const targetBudgetId = hasBudgetOptions ? bankAccountsBudgetId || defaultBudgetId : undefined;
     try {
-      const response = await downloadBankAccountsPdfApi(
-        targetBudgetId ? undefined : targetMonth,
-        targetBudgetId,
-      );
+      const response = await downloadBankAccountsPdfApi(targetBudgetId ? undefined : targetMonth, targetBudgetId);
       const blob = new Blob([response.data], {
         type: response.headers['content-type'] || 'application/pdf',
       });
@@ -283,10 +273,7 @@ const ReportsView = () => {
       setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 1000);
       showAlert(`Downloaded "${filename}" successfully.`, 'success');
     } catch (err) {
-      showAlert(
-        err.response?.data?.message || err.message || 'Failed to download Financial Year Report PDF.',
-        'error',
-      );
+      showAlert(err.response?.data?.message || err.message || 'Failed to download Financial Year Report PDF.', 'error');
     } finally {
       setDownloadingFinancialYearPdf(false);
     }
@@ -332,8 +319,7 @@ const ReportsView = () => {
 
   const getPeriodBadgeInfo = (budgetId, fallbackMonth) => {
     if (hasBudgetOptions) {
-      const opt =
-        budgetPeriodOptions.find((o) => o.value === budgetId) || budgetPeriodOptions[0];
+      const opt = budgetPeriodOptions.find((o) => o.value === budgetId) || budgetPeriodOptions[0];
       return {
         badgeLabel: opt?.displayMonth || opt?.label || 'Selected Period',
         isCurrent: Boolean(opt?.isCurrent),
@@ -363,9 +349,7 @@ const ReportsView = () => {
         <MonthSelector
           value={hasBudgetOptions ? financialBudgetId : financialMonth}
           customOptions={budgetPeriodOptions}
-          onChange={(val) =>
-            hasBudgetOptions ? setFinancialBudgetId(val) : setFinancialMonth(val)
-          }
+          onChange={(val) => (hasBudgetOptions ? setFinancialBudgetId(val) : setFinancialMonth(val))}
           label={hasBudgetOptions ? 'Select Budget Period:' : 'Select Statement Month:'}
         />
       ),
@@ -385,9 +369,7 @@ const ReportsView = () => {
         <MonthSelector
           value={hasBudgetOptions ? paymentModesBudgetId : paymentModesMonth}
           customOptions={budgetPeriodOptions}
-          onChange={(val) =>
-            hasBudgetOptions ? setPaymentModesBudgetId(val) : setPaymentModesMonth(val)
-          }
+          onChange={(val) => (hasBudgetOptions ? setPaymentModesBudgetId(val) : setPaymentModesMonth(val))}
           label={hasBudgetOptions ? 'Select Budget Period:' : 'Select Report Month:'}
         />
       ),
@@ -407,9 +389,7 @@ const ReportsView = () => {
         <MonthSelector
           value={hasBudgetOptions ? bankAccountsBudgetId : bankAccountsMonth}
           customOptions={budgetPeriodOptions}
-          onChange={(val) =>
-            hasBudgetOptions ? setBankAccountsBudgetId(val) : setBankAccountsMonth(val)
-          }
+          onChange={(val) => (hasBudgetOptions ? setBankAccountsBudgetId(val) : setBankAccountsMonth(val))}
           label={hasBudgetOptions ? 'Select Budget Period:' : 'Select Report Month:'}
         />
       ),
@@ -439,7 +419,7 @@ const ReportsView = () => {
   ];
 
   return (
-    <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+    <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
       {/* Page Header */}
       <Box
         display="flex"
@@ -636,11 +616,7 @@ const ReportsView = () => {
                   color="primary"
                   size="small"
                   startIcon={
-                    report.downloading ? (
-                      <CircularProgress size={16} color="inherit" />
-                    ) : (
-                      <Download fontSize="small" />
-                    )
+                    report.downloading ? <CircularProgress size={16} color="inherit" /> : <Download fontSize="small" />
                   }
                   onClick={report.onDownload}
                   disabled={report.downloading || loading}
@@ -655,14 +631,16 @@ const ReportsView = () => {
       )}
 
       {/* Graph View Modal Dialog */}
-      <GraphViewDialog
-        open={graphModalOpen}
-        onClose={handleCloseGraphModal}
-        chartOption={chartOption}
-        graphType={graphType}
-        onGraphTypeChange={handleGraphTypeChange}
-        durationFilterComponent={durationFilterElement}
-      />
+      {graphModalOpen && (
+        <GraphViewDialog
+          open={graphModalOpen}
+          onClose={handleCloseGraphModal}
+          chartOption={chartOption}
+          graphType={graphType}
+          onGraphTypeChange={handleGraphTypeChange}
+          durationFilterComponent={durationFilterElement}
+        />
+      )}
 
       {/* PDF Export Modal */}
       {pdfModalOpen && (
@@ -705,7 +683,7 @@ const ReportsView = () => {
           initialYear={financialYear}
         />
       )}
-    </Paper>
+    </PagePaper>
   );
 };
 

@@ -12,21 +12,27 @@ import {
   MenuItem,
   Chip,
   TextField,
+  Tabs,
+  Tab,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { MaterialReactTable, useMaterialReactTable } from 'material-react-table';
 import { useExpense } from '../../hooks/useExpense';
 import { useExpenseColumns } from '../../hooks/mrt/useExpenseColumns';
+import { useExpenseTabs, EXPENSE_TABS } from '../../hooks/useExpenseTabs';
+import AllExpensesTab from './tabs/AllExpensesTab';
+import CreditCardDuesTab from './tabs/CreditCardDuesTab';
+import AccountExpensesTab from './tabs/AccountExpensesTab';
 import ConfirmationDialog from '../../components/core/ConfirmationDialog';
 import CreateExpenseDialog from '../../components/dialog/CreateExpenseDialog';
 import BulkExpenseDialog from '../../components/dialog/BulkExpenseDialog';
 import ViewExpenseDialog from '../../components/dialog/ViewExpenseDialog';
 import { useViewExpenseDialog } from '../../hooks/dialog/useViewExpenseDialog';
 import useAppCss from '../../hooks/css/useAppCss';
+import PagePaper from '../../components/core/PagePaper';
 
 const ExpenseManager = () => {
   const { GlobalTableCss, GlobalPaperCss } = useAppCss();
@@ -123,6 +129,7 @@ const ExpenseManager = () => {
 
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const viewDialog = useViewExpenseDialog();
+  const { activeTab, handleTabChange } = useExpenseTabs();
 
   const columns = useExpenseColumns({
     onView: viewDialog.handleOpen,
@@ -131,91 +138,9 @@ const ExpenseManager = () => {
     onBillUploaded: fetchData,
   });
 
-  const sharedTableOptions = {
-    columns,
-    manualPagination: true,
-    manualSorting: true,
-    manualFiltering: true,
-    enableColumnActions: true,
-    enableColumnFilters: true,
-    enablePagination: true,
-    enableSorting: true,
-    muiTablePaperProps: { elevation: 2, sx: { borderRadius: 3 } },
-    ...GlobalTableCss,
-  };
-
-  const table = useMaterialReactTable({
-    ...sharedTableOptions,
-    data: expenses,
-    rowCount: totalRecords,
-    onPaginationChange: setPagination,
-    onSortingChange: setSorting,
-    onColumnFiltersChange: (updater) => {
-      setColumnFilters(updater);
-      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    },
-    onGlobalFilterChange: (updater) => {
-      setSearchText(updater);
-      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    },
-    state: {
-      isLoading: loading,
-      pagination,
-      sorting,
-      columnFilters,
-      globalFilter: searchText,
-    },
-  });
-
-  const creditCardTable = useMaterialReactTable({
-    ...sharedTableOptions,
-    data: creditCardExpenses,
-    rowCount: creditCardTotalRecords,
-    onPaginationChange: setCreditCardPagination,
-    onSortingChange: setCreditCardSorting,
-    onColumnFiltersChange: (updater) => {
-      setCreditCardColumnFilters(updater);
-      setCreditCardPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    },
-    onGlobalFilterChange: (updater) => {
-      setCreditCardSearchText(updater);
-      setCreditCardPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    },
-    state: {
-      isLoading: creditCardLoading,
-      pagination: creditCardPagination,
-      sorting: creditCardSorting,
-      columnFilters: creditCardColumnFilters,
-      globalFilter: creditCardSearchText,
-    },
-  });
-
-  const accountTable = useMaterialReactTable({
-    ...sharedTableOptions,
-    data: accountExpenses,
-    rowCount: accountTotalRecords,
-    onPaginationChange: setAccountPagination,
-    onSortingChange: setAccountSorting,
-    onColumnFiltersChange: (updater) => {
-      setAccountColumnFilters(updater);
-      setAccountPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    },
-    onGlobalFilterChange: (updater) => {
-      setAccountSearchText(updater);
-      setAccountPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    },
-    state: {
-      isLoading: accountLoading,
-      pagination: accountPagination,
-      sorting: accountSorting,
-      columnFilters: accountColumnFilters,
-      globalFilter: accountSearchText,
-    },
-  });
-
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+      <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
         {/* Header Title */}
         <Box display="flex" alignItems="center" gap={1} mb={2}>
           <ReceiptLongIcon color="primary" sx={{ fontSize: 32 }} />
@@ -350,23 +275,80 @@ const ExpenseManager = () => {
           </Box>
         </Stack>
 
-        <Typography variant="body2" color="text.secondary" my={1} sx={{ pl: 1, fontWeight: 700 }}>
-          All expenses ({totalExpenseCount ?? 0})
-        </Typography>
+        {/* Category Tabs */}
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+          <Tabs value={activeTab} onChange={handleTabChange} variant="scrollable" scrollButtons="auto">
+            <Tab
+              label={`All Expenses (${totalExpenseCount ?? 0})`}
+              value={EXPENSE_TABS.ALL}
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+            />
+            <Tab
+              label={`Pending Credit Card Dues (${creditCardTotalRecords})`}
+              value={EXPENSE_TABS.CREDIT_CARD}
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+            />
+            <Tab
+              label={`Cards & Bank Accounts (${accountTotalRecords})`}
+              value={EXPENSE_TABS.ACCOUNT}
+              sx={{ textTransform: 'none', fontWeight: 700 }}
+            />
+          </Tabs>
+        </Box>
 
-        <MaterialReactTable table={table} />
+        {activeTab === EXPENSE_TABS.ALL && (
+          <AllExpensesTab
+            columns={columns}
+            data={expenses}
+            rowCount={totalRecords}
+            loading={loading}
+            pagination={pagination}
+            setPagination={setPagination}
+            sorting={sorting}
+            setSorting={setSorting}
+            columnFilters={columnFilters}
+            setColumnFilters={setColumnFilters}
+            searchText={searchText}
+            setSearchText={setSearchText}
+            globalTableCss={GlobalTableCss}
+          />
+        )}
 
-        <Typography variant="body2" color="text.secondary" mt={3} mb={1} sx={{ pl: 1, fontWeight: 700 }}>
-          Pending credit card dues ({creditCardTotalRecords})
-        </Typography>
+        {activeTab === EXPENSE_TABS.CREDIT_CARD && (
+          <CreditCardDuesTab
+            columns={columns}
+            data={creditCardExpenses}
+            rowCount={creditCardTotalRecords}
+            loading={creditCardLoading}
+            pagination={creditCardPagination}
+            setPagination={setCreditCardPagination}
+            sorting={creditCardSorting}
+            setSorting={setCreditCardSorting}
+            columnFilters={creditCardColumnFilters}
+            setColumnFilters={setCreditCardColumnFilters}
+            searchText={creditCardSearchText}
+            setSearchText={setCreditCardSearchText}
+            globalTableCss={GlobalTableCss}
+          />
+        )}
 
-        <MaterialReactTable table={creditCardTable} />
-
-        <Typography variant="body2" color="text.secondary" mt={3} mb={1} sx={{ pl: 1, fontWeight: 700 }}>
-          Expenses via Cards &amp; Bank Accounts ({accountTotalRecords})
-        </Typography>
-
-        <MaterialReactTable table={accountTable} />
+        {activeTab === EXPENSE_TABS.ACCOUNT && (
+          <AccountExpensesTab
+            columns={columns}
+            data={accountExpenses}
+            rowCount={accountTotalRecords}
+            loading={accountLoading}
+            pagination={accountPagination}
+            setPagination={setAccountPagination}
+            sorting={accountSorting}
+            setSorting={setAccountSorting}
+            columnFilters={accountColumnFilters}
+            setColumnFilters={setAccountColumnFilters}
+            searchText={accountSearchText}
+            setSearchText={setAccountSearchText}
+            globalTableCss={GlobalTableCss}
+          />
+        )}
 
         {/* Create / Edit Single Expense Dialog */}
         {modalOpen && (
@@ -429,7 +411,7 @@ const ExpenseManager = () => {
           onSuccess={executeConfirmedAction}
           onCancel={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
         />
-      </Paper>
+      </PagePaper>
     </LocalizationProvider>
   );
 };

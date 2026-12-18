@@ -8,6 +8,7 @@ import {
 import { useUI } from "../context/UIContext";
 import { useCreateDebtDialog } from "./useCreateDebtDialog";
 import { useSettleDebtDialog } from "./useSettleDebtDialog";
+import { useViewDebtDialog } from "./useViewDebtDialog";
 import dayjs from "dayjs";
 
 export const useDebts = () => {
@@ -79,6 +80,8 @@ export const useDebts = () => {
     onSuccess: fetchData,
     onConfirmRequest: handleConfirmRequest,
   });
+
+  const viewDialog = useViewDebtDialog();
 
   const requestWriteOffConfirmation = (debt) => {
     const balance = Math.max(
@@ -224,6 +227,7 @@ export const useDebts = () => {
     fetchData,
     ...createDialog,
     ...settleDialog,
+    ...viewDialog,
     confirmDialog,
     setConfirmDialog,
     requestWriteOffConfirmation,

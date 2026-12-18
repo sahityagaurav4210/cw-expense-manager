@@ -27,7 +27,9 @@ import { useDebtColumns, debtDefaultSorting } from '../../hooks/mrt/useDebtColum
 import ConfirmationDialog from '../../components/core/ConfirmationDialog';
 import CreateDebtDialog from '../../components/dialog/CreateDebtDialog';
 import SettleDebtDialog from '../../components/dialog/SettleDebtDialog';
+import ViewDebtDialog from '../../components/dialog/ViewDebtDialog';
 import useAppCss from '../../hooks/css/useAppCss';
+import PagePaper from '../../components/core/PagePaper';
 
 const DebtsReceivables = () => {
   const { GlobalTableCss, GlobalPaperCss } = useAppCss();
@@ -57,6 +59,12 @@ const DebtsReceivables = () => {
     handleCloseSettleModal,
     handleSettleChange,
     requestSettleConfirmation,
+    // View Debt Dialog
+    viewModalOpen,
+    viewDebt,
+    viewLoading,
+    handleOpenViewModal,
+    handleCloseViewModal,
     // Actions & Confirmation
     confirmDialog,
     setConfirmDialog,
@@ -70,6 +78,7 @@ const DebtsReceivables = () => {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('md'));
 
   const columns = useDebtColumns({
+    onView: handleOpenViewModal,
     onSettle: handleOpenSettleModal,
     onCopyReminder: handleCopyReminder,
     onSendReminder: requestSendReminderConfirmation,
@@ -94,7 +103,7 @@ const DebtsReceivables = () => {
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+      <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
         {/* Header */}
         <Box display="flex" alignItems="center" gap={1.2}>
           <HandshakeIcon color="primary" sx={{ fontSize: 34 }} />
@@ -289,6 +298,14 @@ const DebtsReceivables = () => {
           onSubmit={requestSettleConfirmation}
         />
 
+        {/* View Debt / Receivable Dialog */}
+        <ViewDebtDialog
+          open={viewModalOpen}
+          debt={viewDebt}
+          loading={viewLoading}
+          onClose={handleCloseViewModal}
+        />
+
         {/* Confirmation Dialog */}
         <ConfirmationDialog
           open={confirmDialog.open}
@@ -298,7 +315,7 @@ const DebtsReceivables = () => {
           onSuccess={executeConfirmedAction}
           onCancel={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
         />
-      </Paper>
+      </PagePaper>
     </LocalizationProvider>
   );
 };

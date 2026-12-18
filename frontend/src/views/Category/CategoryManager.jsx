@@ -1,31 +1,16 @@
-import React from "react";
-import {
-  Box,
-  Typography,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Paper,
-} from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import CategoryIcon from "@mui/icons-material/Category";
-import {
-  MaterialReactTable,
-  useMaterialReactTable,
-} from "material-react-table";
-import { useCategory } from "../../hooks/useCategory";
-import {
-  useCategoryColumns,
-  categoryDefaultSorting,
-} from "../../hooks/mrt/useCategoryColumns";
-import ConfirmationDialog from "../../components/core/ConfirmationDialog";
-import CaptchaComponent from "../../components/core/CaptchaComponent";
-import PaperComponent from "../../components/core/PaperComponent";
-import AppDialogTitle from "../../components/core/AppDialogTitle";
-import useAppCss from "../../hooks/css/useAppCss";
+import React from 'react';
+import { Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Paper } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import CategoryIcon from '@mui/icons-material/Category';
+import { MaterialReactTable, useMaterialReactTable } from 'material-react-table';
+import { useCategory } from '../../hooks/useCategory';
+import { useCategoryColumns, categoryDefaultSorting } from '../../hooks/mrt/useCategoryColumns';
+import ConfirmationDialog from '../../components/core/ConfirmationDialog';
+import CaptchaComponent from '../../components/core/CaptchaComponent';
+import PaperComponent from '../../components/core/PaperComponent';
+import AppDialogTitle from '../../components/core/AppDialogTitle';
+import useAppCss from '../../hooks/css/useAppCss';
+import PagePaper from '../../components/core/PagePaper';
 
 const CategoryManager = () => {
   const {
@@ -68,15 +53,8 @@ const CategoryManager = () => {
   });
 
   return (
-    <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
-      <Box
-        display="flex"
-        justifyContent="space-between"
-        alignItems="center"
-        flexWrap="wrap"
-        gap={2}
-        mb={3}
-      >
+    <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+      <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2} mb={3}>
         <Box display="flex" alignItems="center" gap={1.5}>
           <CategoryIcon color="primary" sx={{ fontSize: 32 }} />
           <Box>
@@ -93,7 +71,7 @@ const CategoryManager = () => {
           variant="contained"
           startIcon={<AddIcon fontSize="small" />}
           onClick={handleOpenCreateModal}
-          sx={{ textTransform: "none", fontWeight: 700 }}
+          sx={{ textTransform: 'none', fontWeight: 700 }}
         >
           Add New Category
         </Button>
@@ -102,30 +80,24 @@ const CategoryManager = () => {
       <MaterialReactTable table={table} />
 
       {/* Add Category Dialog */}
-      <Dialog
-        open={modalOpen}
-        onClose={handleCloseModal}
-        maxWidth="xs"
-        fullWidth
-        PaperComponent={PaperComponent}
-      >
+      <Dialog open={modalOpen} onClose={handleCloseModal} maxWidth="xs" fullWidth PaperComponent={PaperComponent}>
         <AppDialogTitle
           title="Create Category Master"
           onClose={handleCloseModal}
-          Icon={<CategoryIcon sx={{ color: "white" }} />}
+          Icon={<CategoryIcon sx={{ color: 'white' }} />}
         />
         <Box
           component="form"
           onSubmit={requestCreateConfirmation}
           sx={{
-            display: "flex",
-            flexDirection: "column",
+            display: 'flex',
+            flexDirection: 'column',
             flex: 1,
-            overflow: "hidden",
+            overflow: 'hidden',
             minHeight: 0,
           }}
         >
-          <DialogContent dividers sx={{ overflowY: "auto" }}>
+          <DialogContent dividers sx={{ overflowY: 'auto' }}>
             <Box display="flex" flexDirection="column" gap={2}>
               <TextField
                 label="Category Name"
@@ -133,18 +105,15 @@ const CategoryManager = () => {
                 fullWidth
                 required
                 value={formData.name}
-                onChange={handleChange("name")}
+                onChange={handleChange('name')}
                 error={Boolean(errors.name)}
-                helperText={
-                  errors.name ||
-                  "Max 100 chars (letters, numbers, -, _, space, /)"
-                }
+                helperText={errors.name || 'Max 100 chars (letters, numbers, -, _, space, /)'}
                 inputProps={{ maxLength: 100 }}
               />
 
               <CaptchaComponent
                 value={formData.captchaText}
-                onChange={handleChange("captchaText")}
+                onChange={handleChange('captchaText')}
                 onCaptchaIdChange={setCaptchaId}
                 error={Boolean(errors.captchaText)}
                 helperText={errors.captchaText}
@@ -152,11 +121,7 @@ const CategoryManager = () => {
             </Box>
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>
-            <Button
-              onClick={handleCloseModal}
-              variant="outlined"
-              color="secondary"
-            >
+            <Button onClick={handleCloseModal} variant="outlined" color="secondary">
               Cancel
             </Button>
             <Button type="submit" variant="contained" color="primary">
@@ -173,12 +138,9 @@ const CategoryManager = () => {
         heading={confirmDialog.heading}
         text={confirmDialog.text}
         onSuccess={executeConfirmedAction}
-        onCancel={() =>
-          confirmDialog.setConfirmDialog &&
-          confirmDialog.setConfirmDialog({ open: false })
-        }
+        onCancel={() => confirmDialog.setConfirmDialog && confirmDialog.setConfirmDialog({ open: false })}
       />
-    </Paper>
+    </PagePaper>
   );
 };
 

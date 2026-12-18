@@ -1,7 +1,8 @@
-import React from "react";
-import { Box, Container, Typography, Paper, Divider, Button } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import SecurityIcon from "@mui/icons-material/Security";
+import React from 'react';
+import { Box, Container, Typography, Divider, Button } from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import SecurityIcon from '@mui/icons-material/Security';
+import PagePaper from '../core/PagePaper';
 
 const LegalPrivacy = ({ onBack }) => {
   return (
@@ -10,20 +11,22 @@ const LegalPrivacy = ({ onBack }) => {
         <Button
           startIcon={<ArrowBackIcon />}
           onClick={onBack}
-          sx={{ mb: 2, textTransform: "none" }}
+          sx={{ mb: 2, textTransform: 'none' }}
           variant="outlined"
           size="small"
         >
-          Back to Application
+          Back
         </Button>
       )}
-      <Paper elevation={3} sx={{ p: 4, borderRadius: 3 }}>
+
+      <PagePaper elevation={3} sx={{ p: 4, borderRadius: 3 }}>
         <Box display="flex" alignItems="center" gap={1.5} mb={2}>
           <SecurityIcon color="primary" sx={{ fontSize: 32 }} />
           <Typography variant="h4" component="h1" fontWeight={700} color="primary.main">
             Privacy Policy
           </Typography>
         </Box>
+
         <Typography variant="caption" color="text.secondary" display="block" mb={3}>
           Effective Date: October 2026 | CW Expense Tracker Application
         </Typography>
@@ -35,28 +38,32 @@ const LegalPrivacy = ({ onBack }) => {
             1. Information We Collect
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
-            CW Expense Tracker collects personal user registration details (Name, Email Address, optional Indian Mobile Number, Password hashes, and Employment Type), profile photo uploads, and user financial records (categories, budget allocations, and expense items).
+            CW Expense Tracker collects your basic account details (Name, Email Address, optional Mobile Number, Password,
+            and Employment Type), profile photo uploads, and your financial records (categories, budgets, and expenses).
           </Typography>
 
           <Typography variant="h6" fontWeight={600}>
             2. How We Use Your Data
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
-            Your information is used strictly to provide expense tracking, dashboard metrics, income-vs-expense analytics, and personalized financial reports. Passwords are stored as salted BCrypt hashes, and sensitive data is encrypted using AES-256 bit encryption.
+            Your information is used strictly to help you track expenses, view your dashboard summaries, and understand your
+            income and spending. Your password and sensitive personal details are kept safe using strong security and privacy
+            protections.
           </Typography>
 
           <Typography variant="h6" fontWeight={600}>
             3. Data Protection & Security
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
-            We enforce secure HTTP-Only cookies for session handling, rate limiting on all endpoints, CORS boundaries, Helmet security headers, OWASP Top 10 mitigation practices, and magic-byte verification on user uploads.
+            We use standard security measures to protect your account, prevent unauthorized access, and check uploaded files
+            so that your personal and financial data stays private and safe.
           </Typography>
 
           <Typography variant="h6" fontWeight={600}>
-            4. Cookies & Session Storage
+            4. Cookies & Login Sessions
           </Typography>
           <Typography variant="body2" color="text.secondary" paragraph>
-            Secure HTTP-Only cookies and Redis session caching are used to authenticate requests between the frontend, Backend for Frontend (BFF), API Gateway, and backend microservices.
+            We use secure cookies to keep you signed in smoothly and to make sure only you can access your account.
           </Typography>
 
           <Typography variant="h6" fontWeight={600}>
@@ -66,9 +73,9 @@ const LegalPrivacy = ({ onBack }) => {
             For privacy inquiries or account data requests, contact: works.sahitya@gmail.com.
           </Typography>
         </Box>
-      </Paper>
+      </PagePaper>
     </Container>
   );
 };
 
-export default LegalPrivacy;
+export default React.memo(LegalPrivacy);
