@@ -48,9 +48,11 @@ function AppDialogTitle({ title, onClose, Icon, bgColor = 'primary.main' }) {
           color: '#ffffff',
           width: '100%',
           pt: 0,
+          gap: Icon ? 1 : 0,
         }}
       >
         {!!Icon && (React.isValidElement(Icon) ? Icon : React.createElement(Icon, { sx: { color: 'white' } }))}
+
         <Typography variant="h6" sx={{ fontWeight: 700, color: '#ffffff' }}>
           {title}
         </Typography>

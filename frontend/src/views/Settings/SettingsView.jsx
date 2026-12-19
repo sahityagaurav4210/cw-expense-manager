@@ -46,6 +46,7 @@ import { downloadBulkExpenseTemplateApi } from '../../services/expense.service';
 import { useUI } from '../../context/UIContext';
 import useAppCss from '../../hooks/css/useAppCss';
 import useMobile from '../../hooks/core/useMobile';
+import PagePaper from '../../components/core/PagePaper';
 
 const AVAILABLE_TEMPLATES = [
   {
@@ -270,7 +271,7 @@ const SettingsView = () => {
           </Button>
         </Box>
 
-        <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+        <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
           <Box display="flex" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} mb={2}>
             <Box display="flex" alignItems="center" gap={1.2}>
               <StorageIcon color="primary" sx={{ fontSize: 32 }} />
@@ -405,7 +406,7 @@ const SettingsView = () => {
               </Card>
             </Grid>
           </Grid>
-        </Paper>
+        </PagePaper>
       </Box>
     );
   }
@@ -601,6 +602,7 @@ const SettingsView = () => {
             ) : null,
           }}
         />
+
         {searchQuery && (
           <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
             Found {filteredCards.length} {filteredCards.length === 1 ? 'result' : 'results'} for "{searchQuery}"

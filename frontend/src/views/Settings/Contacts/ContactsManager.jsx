@@ -1,47 +1,22 @@
-import React from "react";
-import {
-  Box,
-  Typography,
-  Button,
-  Paper,
-  Chip,
-  Tabs,
-  Tab,
-  Stack,
-  useTheme,
-  useMediaQuery,
-} from "@mui/material";
-import PersonAddIcon from "@mui/icons-material/PersonAdd";
-import ContactsIcon from "@mui/icons-material/Contacts";
-import StarIcon from "@mui/icons-material/Star";
-import {
-  MaterialReactTable,
-  useMaterialReactTable,
-} from "material-react-table";
-import { useContacts } from "../../../hooks/useContacts";
-import {
-  useContactColumns,
-  contactDefaultSorting,
-} from "../../../hooks/mrt/useContactColumns";
-import CreateContactDialog from "../../../components/dialog/CreateContactDialog";
-import EditContactDialog from "../../../components/dialog/EditContactDialog";
-import ConfirmationDialog from "../../../components/core/ConfirmationDialog";
-import useAppCss from "../../../hooks/css/useAppCss";
+import React from 'react';
+import { Box, Typography, Button, Paper, Chip, Tabs, Tab, Stack, useTheme, useMediaQuery } from '@mui/material';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import ContactsIcon from '@mui/icons-material/Contacts';
+import StarIcon from '@mui/icons-material/Star';
+import { MaterialReactTable, useMaterialReactTable } from 'material-react-table';
+import { useContacts } from '../../../hooks/useContacts';
+import { useContactColumns, contactDefaultSorting } from '../../../hooks/mrt/useContactColumns';
+import CreateContactDialog from '../../../components/dialog/CreateContactDialog';
+import EditContactDialog from '../../../components/dialog/EditContactDialog';
+import ConfirmationDialog from '../../../components/core/ConfirmationDialog';
+import useAppCss from '../../../hooks/css/useAppCss';
+import { Functions } from '@mui/icons-material';
 
-const CATEGORY_TABS = [
-  "ALL",
-  "Friend",
-  "Family",
-  "Colleague",
-  "Business",
-  "Client",
-  "Vendor",
-  "Other",
-];
+const CATEGORY_TABS = ['ALL', 'Friend', 'Family', 'Colleague', 'Business', 'Client', 'Vendor', 'Other'];
 
 const ContactsManager = () => {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const { GlobalTableCss, GlobalPaperCss } = useAppCss();
 
   const {
@@ -110,48 +85,44 @@ const ContactsManager = () => {
             Contacts Directory
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage your personal and business contacts for debts, lending, and
-            fast lookup
+            Manage your personal and business contacts for debts, lending, and fast lookup
           </Typography>
         </Box>
       </Box>
 
-      <Stack
-        direction="row"
-        spacing={1}
-        alignItems="center"
-        flexWrap="wrap"
-        my={1}
-        justifyContent="flex-end"
-        gap={1}
-      >
-        <Chip
-          icon={<StarIcon sx={{ color: "#f59e0b !important" }} />}
-          label={`${favoritesCount} Favorites`}
-          size="small"
-          variant="outlined"
-          sx={{ fontWeight: 600 }}
-        />
-        <Chip
-          label={`${contacts.length} Total`}
-          color="primary"
-          size="small"
-          variant="outlined"
-          sx={{ fontWeight: 600 }}
-        />
+      <Stack direction="column" spacing={1} alignItems="flex-end" my={1} justifyContent="center" gap={1}>
+        <Stack direction="row" flexWrap="wrap" spacing={1}>
+          <Chip
+            icon={<StarIcon sx={{ color: '#f59e0b !important' }} />}
+            label={`${favoritesCount} Favorites`}
+            size="small"
+            variant="outlined"
+            sx={{ fontWeight: 600, borderRadius: 1 }}
+          />
+
+          <Chip
+            label={`${contacts.length} Total`}
+            color="primary"
+            size="small"
+            variant="outlined"
+            sx={{ fontWeight: 600, borderRadius: 1 }}
+            icon={<Functions />}
+          />
+        </Stack>
+
         <Button
           variant="contained"
           color="primary"
           startIcon={<PersonAddIcon />}
           onClick={handleOpenCreateModal}
-          sx={{ fontWeight: 700, textTransform: "none" }}
+          sx={{ fontWeight: 700, textTransform: 'none' }}
         >
           Add Contact
         </Button>
       </Stack>
 
       {/* Category Tabs */}
-      <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 2 }}>
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
         <Tabs
           value={filterCategory}
           onChange={(e, val) => setFilterCategory(val)}
@@ -163,9 +134,9 @@ const ContactsManager = () => {
           {CATEGORY_TABS.map((tab) => (
             <Tab
               key={tab}
-              label={tab === "ALL" ? "All Contacts" : tab}
+              label={tab === 'ALL' ? 'All Contacts' : tab}
               value={tab}
-              sx={{ fontWeight: 700, textTransform: "none" }}
+              sx={{ fontWeight: 700, textTransform: 'none' }}
             />
           ))}
         </Tabs>
@@ -210,22 +181,18 @@ const ContactsManager = () => {
         heading={confirmDialog.heading}
         text={confirmDialog.text}
         isLoading={confirmDialog.loading}
-        onSuccess={
-          confirmDialog.mode === "create"
-            ? executeConfirmedCreate
-            : executeConfirmedDelete
-        }
+        onSuccess={confirmDialog.mode === 'create' ? executeConfirmedCreate : executeConfirmedDelete}
         onCancel={() =>
           setConfirmDialog({
             open: false,
-            heading: "",
-            text: "",
+            heading: '',
+            text: '',
             targetContact: null,
             mode: null,
             loading: false,
           })
         }
-        okBtnTxt={confirmDialog.mode === "create" ? "Yes, Add Contact" : "Yes, Delete"}
+        okBtnTxt={confirmDialog.mode === 'create' ? 'Yes, Add Contact' : 'Yes, Delete'}
       />
     </Paper>
   );

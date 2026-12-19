@@ -13,11 +13,13 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import EmailIcon from "@mui/icons-material/Email";
 import MoneyOffIcon from "@mui/icons-material/MoneyOff";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import VisibilityIcon from "@mui/icons-material/Visibility";
 import dayjs from "dayjs";
 
 export const debtDefaultSorting = [{ id: "id", desc: true }];
 
 export const useDebtColumns = ({
+  onView,
   onSettle,
   onCopyReminder,
   onSendReminder,
@@ -184,6 +186,16 @@ export const useDebtColumns = ({
 
           return (
             <Box display="flex" alignItems="center" gap={0.5}>
+              <Tooltip title="View Details">
+                <IconButton
+                  size="small"
+                  color="primary"
+                  onClick={() => onView(row.original)}
+                >
+                  <VisibilityIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
               {!isSettledOrClosed && (
                 <Tooltip
                   title={
@@ -252,6 +264,6 @@ export const useDebtColumns = ({
         },
       },
     ],
-    [onSettle, onCopyReminder, onSendReminder, onWriteOff, onDelete]
+    [onView, onSettle, onCopyReminder, onSendReminder, onWriteOff, onDelete]
   );
 };

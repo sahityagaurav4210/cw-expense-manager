@@ -48,6 +48,7 @@ import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import TrendingDownIcon from '@mui/icons-material/TrendingDown';
 import DashboardGraphView from '../../components/dashboard/DashboardGraphView';
 import CircularProgressLoader from '../../components/core/CircularProgressLoader';
+import PagePaper from '../../components/core/PagePaper';
 
 const ACCOUNT_TYPE_LABELS = {
   bank_account: 'Bank Account',
@@ -203,14 +204,14 @@ const UserDashboard = () => {
 
   if (loading) {
     return (
-      <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+      <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
         <CircularProgressLoader text="Loading your analytics, please wait..." />
-      </Paper>
+      </PagePaper>
     );
   }
 
   return (
-    <Paper variant="elevation" elevation={3} sx={GlobalPaperCss}>
+    <PagePaper variant="elevation" elevation={3} sx={GlobalPaperCss}>
       <Box display="flex" alignItems="center" gap={1.5}>
         <DashboardIcon color="primary" sx={{ fontSize: 32 }} />
         <Box>
@@ -1402,7 +1403,7 @@ const UserDashboard = () => {
           </Paper>
         </>
       )}
-    </Paper>
+    </PagePaper>
   );
 };
 

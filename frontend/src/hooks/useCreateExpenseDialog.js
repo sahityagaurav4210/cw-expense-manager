@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import dayjs from 'dayjs';
 import { createExpenseApi, updateExpenseApi } from '../services/expense.service';
 import { expenseZodSchema, editExpenseZodSchema } from '../validators/zodSchemas';
@@ -26,17 +26,20 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest, availableB
   const [captchaId, setCaptchaId] = useState('');
   const [errors, setErrors] = useState({});
 
-  const handleChange = (field) => (e) => {
-    const value = e?.target?.type === 'checkbox' ? e.target.checked : e?.target?.value;
-    setFormData((prev) => {
-      if (field === 'payment_mode' && value === 'Credit Card') {
-        return { ...prev, payment_mode: value, is_cc_payment: false };
-      }
-      return { ...prev, [field]: value };
-    });
+  const handleChange = useCallback(
+    (field) => (e) => {
+      const value = e?.target?.type === 'checkbox' ? e.target.checked : e?.target?.value;
+      setFormData((prev) => {
+        if (field === 'payment_mode' && value === 'Credit Card') {
+          return { ...prev, payment_mode: value, is_cc_payment: false };
+        }
+        return { ...prev, [field]: value };
+      });
 
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: null }));
-  };
+      setErrors((prev) => (prev[field] ? { ...prev, [field]: null } : prev));
+    },
+    []
+  );
 
   const handleOpenModal = () => {
     setEditingExpense(null);

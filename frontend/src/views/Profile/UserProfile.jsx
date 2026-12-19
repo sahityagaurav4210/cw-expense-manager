@@ -31,10 +31,7 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import {
-  getUserPaymentAccountsApi,
-  deleteUserPaymentAccountApi,
-} from '../../services/user.service';
+import { getUserPaymentAccountsApi, deleteUserPaymentAccountApi } from '../../services/user.service';
 import { useUI } from '../../context/UIContext';
 import CaptchaComponent from '../../components/core/CaptchaComponent';
 import ConfirmationDialog from '../../components/core/ConfirmationDialog';
@@ -45,6 +42,8 @@ import PersonalDetailsAccordion from '../../components/profile/PersonalDetailsAc
 import CorporateDetailsAccordion from '../../components/profile/CorporateDetailsAccordion';
 import { useUserProfile, getBffRootUrl, resolvePhotoUrl } from '../../hooks/useUserProfile';
 import useAppCss from '../../hooks/css/useAppCss';
+import PagePaper from '../../components/core/PagePaper';
+import { EditOff } from '@mui/icons-material';
 
 export { getBffRootUrl, resolvePhotoUrl };
 
@@ -172,21 +171,23 @@ const UserProfile = () => {
   }
 
   return (
-    <Box component="div">
+    <PagePaper component="div" variant="elevation" elevation={3} sx={{ ...GlobalPaperCss, p: 1 }}>
       <Paper elevation={2} sx={GlobalPaperCss}>
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap" mb={2}>
           <PersonIcon color="primary" sx={{ fontSize: 32 }} />
           <Typography variant="h5" fontWeight={700} color="primary.main">
             My Profile
           </Typography>
-          <Chip
-            label={isEdit ? 'Edit Mode Active' : 'Read-Only'}
-            color={isEdit ? 'primary' : 'default'}
-            size="small"
-            variant={isEdit ? 'filled' : 'outlined'}
-            sx={{ fontWeight: 600, ml: 1 }}
-          />
         </Box>
+
+        <Chip
+          label={isEdit ? 'Edit Mode Active' : 'Read-Only'}
+          color={isEdit ? 'primary' : 'default'}
+          size="small"
+          variant={isEdit ? 'filled' : 'outlined'}
+          sx={{ fontWeight: 600, ml: 1, borderRadius: 1 }}
+          icon={isEdit ? <EditIcon fontSize="small" /> : <EditOff fontSize="small" />}
+        />
 
         <Box display="flex" alignItems="center" justifyContent="flex-end" mb={4}>
           <FormControlLabel
@@ -434,51 +435,57 @@ const UserProfile = () => {
 
       <ActiveSessionsAccordion />
 
-      <AddPaymentAccountDialog
-        open={addAccountDialog.open}
-        formData={addAccountDialog.formData}
-        errors={addAccountDialog.errors}
-        submitting={addAccountDialog.submitting}
-        onClose={addAccountDialog.handleClose}
-        onChange={addAccountDialog.handleChange}
-        onCaptchaIdChange={addAccountDialog.setCaptchaId}
-        onSubmit={addAccountDialog.handleSubmit}
-      />
+      {addAccountDialog.open && (
+        <AddPaymentAccountDialog
+          open={addAccountDialog.open}
+          formData={addAccountDialog.formData}
+          errors={addAccountDialog.errors}
+          submitting={addAccountDialog.submitting}
+          onClose={addAccountDialog.handleClose}
+          onChange={addAccountDialog.handleChange}
+          onCaptchaIdChange={addAccountDialog.setCaptchaId}
+          onSubmit={addAccountDialog.handleSubmit}
+        />
+      )}
 
-      <ConfirmationDialog
-        open={deleteConfirmDialog.open}
-        heading={
-          deleteConfirmDialog.item?.type === 'bank_account'
-            ? 'Remove Bank Account'
-            : deleteConfirmDialog.item?.type === 'debit_card'
-            ? 'Remove Debit Card'
-            : 'Remove Credit / Prepaid Card'
-        }
-        text={
-          deleteConfirmDialog.item
-            ? `Are you sure you want to remove "${deleteConfirmDialog.item.bank_name}" (${deleteConfirmDialog.item.account_number})?`
-            : ''
-        }
-        isLoading={deleteConfirmDialog.loading}
-        onSuccess={executeDeleteAccountItem}
-        onCancel={() => {
-          if (!deleteConfirmDialog.loading) {
-            setDeleteConfirmDialog({ open: false, item: null, loading: false });
+      {deleteConfirmDialog.open && (
+        <ConfirmationDialog
+          open={deleteConfirmDialog.open}
+          heading={
+            deleteConfirmDialog.item?.type === 'bank_account'
+              ? 'Remove Bank Account'
+              : deleteConfirmDialog.item?.type === 'debit_card'
+                ? 'Remove Debit Card'
+                : 'Remove Credit / Prepaid Card'
           }
-        }}
-        okBtnTxt="Yes, Remove"
-      />
+          text={
+            deleteConfirmDialog.item
+              ? `Are you sure you want to remove "${deleteConfirmDialog.item.bank_name}" (${deleteConfirmDialog.item.account_number})?`
+              : ''
+          }
+          isLoading={deleteConfirmDialog.loading}
+          onSuccess={executeDeleteAccountItem}
+          onCancel={() => {
+            if (!deleteConfirmDialog.loading) {
+              setDeleteConfirmDialog({ open: false, item: null, loading: false });
+            }
+          }}
+          okBtnTxt="Yes, Remove"
+        />
+      )}
 
-      <ConfirmationDialog
-        open={confirmDialog}
-        heading="Confirm Profile Update"
-        text="Are you sure you want to update your profile details?"
-        isLoading={submitting}
-        onSuccess={executeUpdate}
-        onCancel={() => setConfirmDialog(false)}
-        okBtnTxt="Yes, Update"
-      />
-    </Box>
+      {confirmDialog && (
+        <ConfirmationDialog
+          open={confirmDialog}
+          heading="Confirm Profile Update"
+          text="Are you sure you want to update your profile details?"
+          isLoading={submitting}
+          onSuccess={executeUpdate}
+          onCancel={() => setConfirmDialog(false)}
+          okBtnTxt="Yes, Update"
+        />
+      )}
+    </PagePaper>
   );
 };
 

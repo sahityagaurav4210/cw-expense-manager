@@ -360,6 +360,7 @@ export class AuthService {
         otp,
         supportEmail: 'mailto:support@codingworks.in',
       });
+
       logger.info(`Email OTP generated for user: ${user.email} (APP_ENV: ${appEnv})`);
     } else {
       logger.info(`Authenticator App 2FA requested for user: ${user.email}`);
@@ -1030,9 +1031,7 @@ export class AuthService {
         const prefix = `refresh:${decodedAccess.id}:`;
         const rawKeys = await redisClient.keys(`${REDIS_KEY_PREFIX}${prefix}*`).catch(() => []);
         const keys = rawKeys.map(stripRedisPrefix);
-        const matchedKey = keys.find(
-          (key) => AuthService.getSessionIdFromToken(key.slice(prefix.length)) === accessSid,
-        );
+        const matchedKey = keys.find((key) => AuthService.getSessionIdFromToken(key.slice(prefix.length)) === accessSid);
         if (matchedKey) {
           await redisClient.del(matchedKey);
         }

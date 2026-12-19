@@ -53,6 +53,38 @@ export class DebtController {
     }
   }
 
+  public static async getDebtById(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ status: "error", message: "Unauthorized" });
+      }
+
+      const debtId = parseInt(req.params.id, 10);
+      if (isNaN(debtId)) {
+        return res
+          .status(400)
+          .json({ status: "error", message: "Invalid record ID." });
+      }
+
+      const debt = await DebtService.getDebtById(userId, debtId);
+      if (!debt) {
+        return res
+          .status(404)
+          .json({ status: "error", message: "Debt record not found." });
+      }
+
+      return res.status(200).json({
+        status: "success",
+        data: debt,
+      });
+    } catch (err) {
+      return res
+        .status(500)
+        .json({ status: "error", message: (err as Error).message });
+    }
+  }
+
   public static async addSettlement(req: AuthenticatedRequest, res: Response) {
     try {
       const userId = req.user?.id;

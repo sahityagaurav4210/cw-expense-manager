@@ -13,21 +13,17 @@ import {
   IconButton,
   useTheme,
   Tooltip,
+  Collapse,
 } from '@mui/material';
-import HomeIcon from '@mui/icons-material/Home';
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import AssessmentIcon from '@mui/icons-material/Assessment';
-import CategoryIcon from '@mui/icons-material/Category';
-import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import LogoutIcon from '@mui/icons-material/Logout';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import SettingsIcon from '@mui/icons-material/Settings';
-import HandshakeIcon from '@mui/icons-material/Handshake';
+import ExpandLess from '@mui/icons-material/ExpandLess';
+import ExpandMore from '@mui/icons-material/ExpandMore';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { resolvePhotoUrl } from '../../views/Profile/UserProfile';
+import { navItems } from '../../app/constants/SidebarData';
 
 const DRAWER_WIDTH_EXPANDED = 240;
 const DRAWER_WIDTH_COLLAPSED = 76;
@@ -38,6 +34,7 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
   const [internalExpanded, setInternalExpanded] = useState(true);
+  const [openGroups, setOpenGroups] = useState({});
 
   const isExpanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
 
@@ -49,31 +46,12 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
 
   const currentWidth = expandable && !isExpanded ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH_EXPANDED;
 
-  const navItems = [
-    { label: 'Home', path: '/home', icon: <HomeIcon /> },
-    { label: 'User Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
-    { label: 'Reports', path: '/reports', icon: <AssessmentIcon /> },
-    {
-      label: 'Budget Allocation',
-      path: '/budget',
-      icon: <AccountBalanceWalletIcon />,
-    },
-    {
-      label: 'Expense Management',
-      path: '/expenses',
-      icon: <ReceiptLongIcon />,
-    },
-    {
-      label: 'Debts & Receivables',
-      path: '/debts',
-      icon: <HandshakeIcon />,
-    },
-    {
-      label: 'Settings',
-      path: '/settings',
-      icon: <SettingsIcon />,
-    },
-  ];
+  const toggleGroup = (groupKey) => {
+    setOpenGroups((prev) => ({
+      ...prev,
+      [groupKey]: !prev[groupKey],
+    }));
+  };
 
   const renderDrawerContent = (expanded, isMobileDrawer = false) => (
     <Box display="flex" flexDirection="column" height="100%">
@@ -90,7 +68,11 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
           const photoUrl = resolvePhotoUrl(user?.profile_photo || user?.profile_photo_url);
           return expanded ? (
             <Box display="flex" alignItems="center" gap={1.5} width="100%" pr={isMobileDrawer && onClose ? 4 : 0}>
-              <Avatar src={photoUrl || undefined} imgProps={{ crossOrigin: 'anonymous' }} sx={{ bgcolor: 'secondary.main', width: 36, height: 36 }}>
+              <Avatar
+                src={photoUrl || undefined}
+                imgProps={{ crossOrigin: 'anonymous' }}
+                sx={{ bgcolor: 'secondary.main', width: 36, height: 36 }}
+              >
                 {!photoUrl && <AccountCircleIcon />}
               </Avatar>
 
@@ -104,7 +86,11 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
               </Box>
             </Box>
           ) : (
-            <Avatar src={photoUrl || undefined} imgProps={{ crossOrigin: 'anonymous' }} sx={{ bgcolor: 'secondary.main', width: 36, height: 36 }}>
+            <Avatar
+              src={photoUrl || undefined}
+              imgProps={{ crossOrigin: 'anonymous' }}
+              sx={{ bgcolor: 'secondary.main', width: 36, height: 36 }}
+            >
               {!photoUrl && <AccountCircleIcon />}
             </Avatar>
           );
@@ -126,14 +112,77 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
 
       <List sx={{ flexGrow: 1, py: 1 }}>
         {navItems.map((item) => {
-          const isSelected = location.pathname === item.path;
-          const buttonContent = (
+          const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+          const groupKey = item.id || item.label;
+          const isChildSelected = hasChildren && item.children.some((child) => location.pathname === child.path);
+          const isGroupOpen = openGroups[groupKey] ?? isChildSelected;
+
+          const renderNavItem = (navItem, isChild = false) => {
+            const isSelected = location.pathname === navItem.path;
+            const buttonContent = (
+              <ListItemButton
+                selected={isSelected}
+                onClick={() => {
+                  navigate(navItem.path);
+                  if (onClose) onClose();
+                }}
+                sx={{
+                  mx: expanded ? 1 : 0.5,
+                  px: expanded ? (isChild ? 3 : 2) : 0,
+                  justifyContent: expanded ? 'flex-start' : 'center',
+                  borderRadius: 2,
+                  '&.Mui-selected': {
+                    bgcolor: 'primary.main',
+                    color: '#fff',
+                    '& .MuiListItemIcon-root': { color: '#fff' },
+                    '&:hover': { bgcolor: 'primary.hover' },
+                  },
+                  transition: 'margin 0.3s, padding 0.3s',
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: expanded ? 40 : 'auto',
+                    color: isSelected ? '#fff' : 'primary.main',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {navItem.icon}
+                </ListItemIcon>
+
+                {expanded && (
+                  <ListItemText
+                    primary={navItem.label}
+                    primaryTypographyProps={{
+                      fontSize: isChild ? '0.8125rem' : '0.875rem',
+                      fontWeight: isSelected ? 600 : 500,
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            );
+
+            return (
+              <ListItem key={navItem.path} disablePadding sx={{ display: 'block', mb: 0.5 }}>
+                {!expanded ? (
+                  <Tooltip title={navItem.label} placement="right" arrow>
+                    {buttonContent}
+                  </Tooltip>
+                ) : (
+                  buttonContent
+                )}
+              </ListItem>
+            );
+          };
+
+          if (!hasChildren) {
+            return renderNavItem(item);
+          }
+
+          const groupButton = (
             <ListItemButton
-              selected={isSelected}
-              onClick={() => {
-                navigate(item.path);
-                if (onClose) onClose();
-              }}
+              selected={isChildSelected}
+              onClick={() => toggleGroup(groupKey)}
               sx={{
                 mx: expanded ? 1 : 0.5,
                 px: expanded ? 2 : 0,
@@ -151,34 +200,45 @@ const Sidebar = ({ open, onClose, onLogout, isExpanded: controlledExpanded, expa
               <ListItemIcon
                 sx={{
                   minWidth: expanded ? 40 : 'auto',
-                  color: isSelected ? '#fff' : 'primary.main',
+                  color: isChildSelected ? '#fff' : 'primary.main',
                   justifyContent: 'center',
                 }}
               >
                 {item.icon}
               </ListItemIcon>
+
               {expanded && (
-                <ListItemText
-                  primary={item.label}
-                  primaryTypographyProps={{
-                    fontSize: '0.875rem',
-                    fontWeight: isSelected ? 600 : 500,
-                  }}
-                />
+                <>
+                  <ListItemText
+                    primary={item.label}
+                    primaryTypographyProps={{
+                      fontSize: '0.875rem',
+                      fontWeight: isChildSelected ? 600 : 500,
+                    }}
+                  />
+                  {isGroupOpen ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+                </>
               )}
             </ListItemButton>
           );
 
           return (
-            <ListItem key={item.path} disablePadding sx={{ display: 'block', mb: 0.5 }}>
-              {!expanded ? (
-                <Tooltip title={item.label} placement="right" arrow>
-                  {buttonContent}
-                </Tooltip>
-              ) : (
-                buttonContent
-              )}
-            </ListItem>
+            <React.Fragment key={groupKey}>
+              <ListItem disablePadding sx={{ display: 'block', mb: 0.5 }}>
+                {!expanded ? (
+                  <Tooltip title={item.label} placement="right" arrow>
+                    {groupButton}
+                  </Tooltip>
+                ) : (
+                  groupButton
+                )}
+              </ListItem>
+              <Collapse in={expanded && isGroupOpen} timeout="auto" unmountOnExit>
+                <List component="div" disablePadding>
+                  {item.children.map((child) => renderNavItem(child, true))}
+                </List>
+              </Collapse>
+            </React.Fragment>
           );
         })}
       </List>

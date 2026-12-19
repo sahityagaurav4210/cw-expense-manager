@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Box,
   Typography,
@@ -59,13 +59,24 @@ const CreateExpenseDialog = ({
   const theme = useTheme();
   const navigate = useNavigate();
   const targetDate = formData.expense_date || dayjs().format('YYYY-MM-DD');
-  const hasBudgetForDate =
-    !budgetsLoaded ||
-    availableBudgets.some((b) => b.from_date && b.to_date && targetDate >= b.from_date && targetDate <= b.to_date);
-  const activeCategories = categories.filter((c) => c.active_flag && !c.delete_flag);
-  const selectedCategory = activeCategories.find((c) => String(c.id) === String(formData.category_id)) || null;
-  const selectedPaymentAccount =
-    paymentAccounts.find((acc) => String(acc.id) === String(formData.payment_account_id)) || null;
+  const hasBudgetForDate = useMemo(
+    () =>
+      !budgetsLoaded ||
+      availableBudgets.some((b) => b.from_date && b.to_date && targetDate >= b.from_date && targetDate <= b.to_date),
+    [budgetsLoaded, availableBudgets, targetDate]
+  );
+  const activeCategories = useMemo(
+    () => categories.filter((c) => c.active_flag && !c.delete_flag),
+    [categories]
+  );
+  const selectedCategory = useMemo(
+    () => activeCategories.find((c) => String(c.id) === String(formData.category_id)) || null,
+    [activeCategories, formData.category_id]
+  );
+  const selectedPaymentAccount = useMemo(
+    () => paymentAccounts.find((acc) => String(acc.id) === String(formData.payment_account_id)) || null,
+    [paymentAccounts, formData.payment_account_id]
+  );
   const isCashPayment = (formData.payment_mode || 'Cash') === 'Cash';
   const { RequiredFieldCss } = useAppCss();
 

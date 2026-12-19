@@ -250,6 +250,43 @@ export class DebtService {
     };
   }
 
+  public static async getDebtById(userId: number, debtId: number) {
+    const debt = await Debt.findOne({
+      where: { id: debtId, user_id: userId },
+      include: [
+        {
+          model: DebtSettlement,
+          as: 'settlements',
+        },
+      ],
+      order: [[{ model: DebtSettlement, as: 'settlements' }, 'id', 'DESC']],
+    });
+
+    if (!debt) {
+      return null;
+    }
+
+    const plain = debt.get({ plain: true }) as any;
+    const initial = parseFloat(String(plain.initial_amount || 0));
+    const settled = parseFloat(String(plain.settled_amount || 0));
+    const balance = Math.max(0, parseFloat((initial - settled).toFixed(2)));
+    const today = dayjs().format('YYYY-MM-DD');
+    const isOverdue =
+      Boolean(plain.due_date) &&
+      plain.due_date < today &&
+      plain.status !== 'SETTLED' &&
+      plain.status !== 'WRITTEN_OFF' &&
+      balance > 0;
+
+    return {
+      ...plain,
+      initial_amount: initial,
+      settled_amount: settled,
+      balance_amount: balance,
+      is_overdue: isOverdue,
+    };
+  }
+
   public static async addSettlement(userId: number, debtId: number, data: any) {
     const captchaCode = data.captchaText || data.captcha;
     const isCaptchaValid = await CaptchaValidationService.validate(captchaCode, data.captchaId || 'default');
