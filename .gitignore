@@ -11,3 +11,5 @@ api-gateway/target/
 application-local.yml
 application-prod.yml
 bin/
+secrets.json
+credentials.json
