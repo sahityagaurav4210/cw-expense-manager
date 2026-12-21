@@ -59,6 +59,7 @@ export const loginSchema = Joi.object({
   captcha: Joi.string().required(),
   captchaId: Joi.number().required(),
   portal: Joi.string().valid("USER", "ADMIN").optional(),
+  sendLoginAlert: Joi.boolean().optional(),
 });
 
 export const verifyOtpSchema = Joi.object({

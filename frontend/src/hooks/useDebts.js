@@ -9,6 +9,7 @@ import { useUI } from "../context/UIContext";
 import { useCreateDebtDialog } from "./useCreateDebtDialog";
 import { useSettleDebtDialog } from "./useSettleDebtDialog";
 import { useViewDebtDialog } from "./useViewDebtDialog";
+import { getAppSettings } from "./useAppSettings";
 import dayjs from "dayjs";
 
 export const useDebts = () => {
@@ -117,6 +118,13 @@ export const useDebts = () => {
   };
 
   const requestSendReminderConfirmation = (debt) => {
+    if (!getAppSettings().debtEmailAlerts) {
+      showAlert(
+        "Debt email alerts are turned off in App Settings.",
+        "warning"
+      );
+      return;
+    }
     const balance = Math.max(
       0,
       parseFloat(debt.initial_amount || 0) - parseFloat(debt.settled_amount || 0)

@@ -1,28 +1,23 @@
-import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { ThemeProvider, CssBaseline } from "@mui/material";
-import AppTheme from "./theme/AppTheme";
-import { UIProvider } from "./context/UIContext";
-import { AuthProvider, useAuth } from "./context/AuthContext";
-import CircularProgressLoader from "./components/core/CircularProgressLoader";
-import AdminLayout from "./components/layouts/AdminLayout";
-import Login from "./views/Auth/Login";
-import AdminHome from "./views/Home/AdminHome";
-import AdminDashboard from "./views/Dashboard/AdminDashboard";
-import UserManagement from "./views/Users/UserManagement";
-import LoginAudit from "./views/Audit/LoginAudit";
-import MediaLibrary from "./views/Media/MediaLibrary";
-import SessionTimeoutModal from "./components/auth/SessionTimeoutModal";
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider, CssBaseline } from '@mui/material';
+import AppTheme from './theme/AppTheme';
+import { UIProvider } from './context/UIContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import CircularProgressLoader from './components/core/CircularProgressLoader';
+import AdminLayout from './components/layouts/AdminLayout';
+import Login from './views/Auth/Login';
+import AdminHome from './views/Home/AdminHome';
+import AdminDashboard from './views/Dashboard/AdminDashboard';
+import UserManagement from './views/Users/UserManagement';
+import LoginAudit from './views/Audit/LoginAudit';
+import MediaLibrary from './views/Media/MediaLibrary';
+import SessionTimeoutModal from './components/auth/SessionTimeoutModal';
 
 const AdminProtectedRoute = ({ children }) => {
   const { isAuthenticated, isInitialized } = useAuth();
   if (!isInitialized) {
-    return (
-      <CircularProgressLoader
-        message="Restoring secure admin session..."
-        minHeight="100vh"
-      />
-    );
+    return <CircularProgressLoader message="Restoring secure admin session..." minHeight="100vh" />;
   }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -38,12 +33,7 @@ const AdminProtectedRoute = ({ children }) => {
 const PublicAdminRoute = ({ children }) => {
   const { isAuthenticated, isInitialized } = useAuth();
   if (!isInitialized) {
-    return (
-      <CircularProgressLoader
-        message="Restoring secure admin session..."
-        minHeight="100vh"
-      />
-    );
+    return <CircularProgressLoader message="Restoring secure admin session..." minHeight="100vh" />;
   }
   if (isAuthenticated) {
     return <Navigate to="/home" replace />;

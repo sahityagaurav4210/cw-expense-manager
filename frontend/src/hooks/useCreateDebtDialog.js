@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import { createDebtApi } from "../services/debt.service";
 import { debtZodSchema } from "../validators/zodSchemas";
 import { useUI } from "../context/UIContext";
+import { getAppSettings } from "./useAppSettings";
 
 export const useCreateDebtDialog = ({ onSuccess, onConfirmRequest }) => {
   const { showAlert } = useUI();
@@ -82,6 +83,7 @@ export const useCreateDebtDialog = ({ onSuccess, onConfirmRequest }) => {
       ...formData,
       initial_amount: parseFloat(formData.initial_amount),
       captchaId,
+      sendEmailAlert: getAppSettings().debtEmailAlerts,
     });
     showAlert(
       formData.type === "LENT"

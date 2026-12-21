@@ -52,20 +52,25 @@ if (Test-Path -Path $credentialPath) {
         Set-Content -Path $credentialPath -Value $data -Encoding UTF8
     }
 
-    Write-ClackStep -Message "Preparing the image..."
+    $shortHash = (git rev-parse --short HEAD).Trim()
+    CheckCmdStatus -Msg "Failed to get git short commit hash, exiting..."
+    $baseImgName = ($credentials.ImgName -split ':')[0]
+    $taggedImgName = "${baseImgName}:${shortHash}"
+
+    Write-ClackStep -Message "Preparing the image ($taggedImgName)..."
     if ($credentials.BuildArgs) {
-        Invoke-Expression "docker build $($credentials.BuildArgs) -t $($credentials.ImgName) ."
+        Invoke-Expression "docker build $($credentials.BuildArgs) -t $taggedImgName ."
     }
     else {
-        docker build -t $($credentials.ImgName) .
+        docker build -t $taggedImgName .
     }
     CheckCmdStatus -Msg "Build failed, exiting..."
 
-    Write-ClackStep -Message "Pushing the image, please wait..."
-    docker push $($credentials.ImgName)
+    Write-ClackStep -Message "Pushing the image ($taggedImgName), please wait..."
+    docker push $taggedImgName
     CheckCmdStatus -Msg "Build upload failed, exiting..."
 
-    Invoke-CaproverDeployInteractive -ImageName "$($credentials.ImgName)"
+    Invoke-CaproverDeployInteractive -ImageName "$taggedImgName"
 }
 else {
     if ($branch -ne "") {
@@ -88,20 +93,24 @@ else {
     $buildArgsList = Read-BuildArgs -Prompt "Do you want to add build arguments?"
     $buildArgs = $buildArgsList -join " "
 
-    Write-ClackStep -Message "Building docker image, please wait..."
+    $shortHash = (git rev-parse --short HEAD).Trim()
+    CheckCmdStatus -Msg "Failed to get git short commit hash, exiting..."
+    $taggedImgName = "${dockerUsername}/${imgName}:${shortHash}"
+
+    Write-ClackStep -Message "Building docker image ($taggedImgName), please wait..."
     if ($buildArgs) {
-        Invoke-Expression "docker build $buildArgs -t `"$dockerUsername/$imgName`" ."
+        Invoke-Expression "docker build $buildArgs -t `"$taggedImgName`" ."
     }
     else {
-        docker build -t "$dockerUsername/$imgName" .
+        docker build -t "$taggedImgName" .
     }
     CheckCmdStatus -Msg "Build failed, exiting..."
 
-    Write-ClackStep -Message "Pushing the docker image, please wait..."
-    docker push "$dockerUsername/$imgName"
+    Write-ClackStep -Message "Pushing the docker image ($taggedImgName), please wait..."
+    docker push "$taggedImgName"
     CheckCmdStatus -Msg "Build upload, exiting..."
 
-    Invoke-CaproverDeployInteractive -ImageName "$dockerUsername/$imgName"
+    Invoke-CaproverDeployInteractive -ImageName "$taggedImgName"
 
     $fileContents = @{
         ImgName   = "$dockerUsername/$imgName"

@@ -1,11 +1,16 @@
 import { useTheme } from '@mui/material';
 import { useMemo } from 'react';
+import { getAppSettings } from '../useAppSettings';
 
 function useAppCss() {
   const theme = useTheme();
+  const { tableDensity } = getAppSettings();
 
   const GlobalTableCss = useMemo(
     () => ({
+      initialState: {
+        density: tableDensity || 'comfortable',
+      },
       muiTablePaperProps: {
         elevation: 3,
         sx: {

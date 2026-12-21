@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Box,
   Typography,
@@ -30,11 +30,13 @@ import SettleDebtDialog from '../../components/dialog/SettleDebtDialog';
 import ViewDebtDialog from '../../components/dialog/ViewDebtDialog';
 import useAppCss from '../../hooks/css/useAppCss';
 import PagePaper from '../../components/core/PagePaper';
+import { CurrencyRupee } from '@mui/icons-material';
 
 const DebtsReceivables = () => {
   const { GlobalTableCss, GlobalPaperCss } = useAppCss();
   const {
     debts,
+    allDebts,
     summary,
     loading,
     filterTab,
@@ -76,6 +78,43 @@ const DebtsReceivables = () => {
   } = useDebts();
 
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('md'));
+
+  const { receivablesByPerson, payablesByPerson } = useMemo(() => {
+    const netMap = new Map();
+
+    (allDebts || []).forEach((d) => {
+      if (d.status === 'SETTLED' || d.status === 'WRITTEN_OFF') return;
+      const balance = Math.max(0, parseFloat(d.initial_amount || 0) - parseFloat(d.settled_amount || 0));
+      if (balance <= 0) return;
+
+      const displayName = (d.person_name || 'Unknown').trim();
+      const contact = (d.contact_info || '').trim();
+      const key = contact ? `contact:${contact.toLowerCase()}` : `name:${displayName.toLowerCase()}`;
+      const existing = netMap.get(key) || { person: displayName, net: 0 };
+      const delta = d.type === 'LENT' ? balance : -balance;
+      netMap.set(key, { person: existing.person, net: existing.net + delta });
+    });
+
+    const receivables = [];
+    const payables = [];
+
+    netMap.forEach(({ person, net }) => {
+      const rounded = parseFloat(net.toFixed(2));
+      if (rounded > 0) {
+        receivables.push({ person, amount: rounded });
+      } else if (rounded < 0) {
+        payables.push({ person, amount: Math.abs(rounded) });
+      }
+    });
+
+    receivables.sort((a, b) => b.amount - a.amount);
+    payables.sort((a, b) => b.amount - a.amount);
+
+    return {
+      receivablesByPerson: receivables,
+      payablesByPerson: payables,
+    };
+  }, [allDebts]);
 
   const columns = useDebtColumns({
     onView: handleOpenViewModal,
@@ -146,7 +185,7 @@ const DebtsReceivables = () => {
         </Stack>
 
         <Typography variant="body1" sx={{ my: 1, fontWeight: 700, textTransform: 'uppercase', pl: 0.05 }} color="primary">
-          Statistics
+          Overall Statistics
         </Typography>
 
         {/* KPI Summary Cards */}
@@ -168,6 +207,7 @@ const DebtsReceivables = () => {
                   </Typography>
                   <CallMadeIcon color="primary" fontSize="small" />
                 </Box>
+
                 <Typography variant="h6" fontWeight={800} color="primary.main" mt={0.5}>
                   ₹
                   {(summary.totalLent || 0).toLocaleString('en-IN', {
@@ -195,6 +235,7 @@ const DebtsReceivables = () => {
                   </Typography>
                   <CheckCircleOutlineIcon color="success" fontSize="small" />
                 </Box>
+
                 <Typography variant="h6" fontWeight={800} color="success.main" mt={0.5}>
                   ₹
                   {(summary.totalRecovered || 0).toLocaleString('en-IN', {
@@ -222,10 +263,12 @@ const DebtsReceivables = () => {
                   </Typography>
                   <CallReceivedIcon color="error" fontSize="small" />
                 </Box>
+
                 <Box display="flex" alignItems="center" justifyContent="space-between" mt={0.5}>
                   <Typography variant="h6" fontWeight={800} color="error.main">
                     ₹{(summary.totalPendingReceivable || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </Typography>
+
                   {summary.overdueCount > 0 && <Chip label={`${summary.overdueCount} Overdue`} color="error" size="small" />}
                 </Box>
               </CardContent>
@@ -255,6 +298,122 @@ const DebtsReceivables = () => {
                     minimumFractionDigits: 2,
                   })}
                 </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {(() => {
+            const netOverall = (summary.totalPendingReceivable || 0) - (summary.totalPendingPayable || 0);
+            const isToCollect = netOverall >= 0;
+            return (
+              <Grid item xs={12} sm={6} md={3}>
+                <Card
+                  variant="outlined"
+                  sx={{
+                    borderRadius: 3,
+                    borderColor: isToCollect ? 'success.main' : 'error.main',
+                    borderWidth: 1.5,
+                    bgcolor: isToCollect ? '#f0fdf4' : '#fef2f2',
+                  }}
+                >
+                  <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
+                    <Box display="flex" alignItems="center" justifyContent="space-between">
+                      <Typography variant="caption" fontWeight={700} color="text.secondary">
+                        {isToCollect ? 'OVERALL NET TO COLLECT' : 'OVERALL NET TO PAY'}
+                      </Typography>
+
+                      <AccountBalanceWalletIcon color={isToCollect ? 'success' : 'error'} fontSize="small" />
+                    </Box>
+
+                    <Typography variant="h6" fontWeight={800} color={isToCollect ? 'success.main' : 'error.main'} mt={0.5}>
+                      ₹{Math.abs(netOverall).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            );
+          })()}
+        </Grid>
+
+        {/* Person-wise Summary */}
+        <Typography variant="body1" sx={{ my: 1, fontWeight: 700, textTransform: 'uppercase', pl: 0.05 }} color="primary">
+          Person-wise Statistics
+        </Typography>
+
+        <Grid container spacing={2} mb={3}>
+          <Grid item xs={12} md={6}>
+            <Card variant="outlined" sx={{ borderRadius: 3, height: '100%', borderColor: 'success.light' }}>
+              <CardContent>
+                <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}>
+                  <CurrencyRupee color="success" sx={{ fontSize: 16 }} />
+
+                  <Typography variant="subtitle2" fontWeight={700} color="success.main" mb={1.5}>
+                    To Receive
+                  </Typography>
+                </Stack>
+
+                {receivablesByPerson.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    No pending receivables.
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {receivablesByPerson.map((item) => (
+                      <Box
+                        key={item.person}
+                        display="flex"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        sx={{ py: 0.5, borderBottom: '1px dashed', borderColor: 'divider' }}
+                      >
+                        <Typography variant="body2" fontWeight={600}>
+                          {item.person}
+                        </Typography>
+                        <Typography variant="body2" fontWeight={700} color="success.main">
+                          ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                )}
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} md={6}>
+            <Card variant="outlined" sx={{ borderRadius: 3, height: '100%', borderColor: 'warning.light' }}>
+              <CardContent>
+                <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}>
+                  <CurrencyRupee sx={(theme) => ({ fontSize: 16, color: theme.palette.warning.dark })} />
+                  <Typography variant="subtitle2" fontWeight={700} color="warning.dark" mb={1.5}>
+                    To Pay
+                  </Typography>
+                </Stack>
+
+                {payablesByPerson.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    No pending payables.
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {payablesByPerson.map((item) => (
+                      <Box
+                        key={item.person}
+                        display="flex"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        sx={{ py: 0.5, borderBottom: '1px dashed', borderColor: 'divider' }}
+                      >
+                        <Typography variant="body2" fontWeight={600}>
+                          {item.person}
+                        </Typography>
+                        <Typography variant="body2" fontWeight={700} color="warning.dark">
+                          ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                )}
               </CardContent>
             </Card>
           </Grid>
@@ -299,12 +458,7 @@ const DebtsReceivables = () => {
         />
 
         {/* View Debt / Receivable Dialog */}
-        <ViewDebtDialog
-          open={viewModalOpen}
-          debt={viewDebt}
-          loading={viewLoading}
-          onClose={handleCloseViewModal}
-        />
+        <ViewDebtDialog open={viewModalOpen} debt={viewDebt} loading={viewLoading} onClose={handleCloseViewModal} />
 
         {/* Confirmation Dialog */}
         <ConfirmationDialog

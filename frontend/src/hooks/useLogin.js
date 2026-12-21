@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { loginUserApi, verifyOtpApi, resendOtpApi, switchLogin2faMethodApi } from '../services/auth.service';
 import { loginZodSchema } from '../validators/zodSchemas';
 import { useUI } from '../context/UIContext';
+import { getAppSettings } from './useAppSettings';
 import { useDispatch } from 'react-redux';
 import { setAuth } from '../store/authSlice';
 import { useNavigate } from 'react-router-dom';
@@ -70,7 +71,12 @@ export const useLogin = () => {
 
     setLoading(true);
     try {
-      const res = await loginUserApi({ ...formData, captchaId, portal: 'USER' });
+      const res = await loginUserApi({
+        ...formData,
+        captchaId,
+        portal: 'USER',
+        sendLoginAlert: getAppSettings().loginEmailAlerts,
+      });
 
       if (res.data?.requiresOtp) {
         setTwoFactorMethod(res.data.twoFactorMethod || 'EMAIL');

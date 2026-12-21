@@ -138,7 +138,7 @@ export class DebtService {
       return createdDebt;
     });
 
-    if (debt.type === 'LENT') {
+    if (debt.type === 'LENT' && data.sendEmailAlert !== false) {
       try {
         const borrowerEmail = await this.resolveBorrowerEmail(userId, debt, data.email);
 

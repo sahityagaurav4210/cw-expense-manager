@@ -14,6 +14,7 @@ import userPaymentAccountRoutes from './userPaymentAccount.routes';
 import auditRoutes from './audit.routes';
 import adminRoutes from './admin.routes';
 import mediaRoutes from './media.routes';
+import appSettingsRoutes from './appSettings.routes';
 
 const router = Router();
 
@@ -32,5 +33,6 @@ router.use('/user-payment-accounts', userPaymentAccountRoutes);
 router.use('/audit-logs', auditRoutes);
 router.use('/admin', adminRoutes);
 router.use('/media', mediaRoutes);
+router.use('/app-settings', appSettingsRoutes);
 
 export default router;
