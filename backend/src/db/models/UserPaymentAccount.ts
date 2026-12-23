@@ -10,6 +10,7 @@ export interface UserPaymentAccountAttributes {
   bank_name: string;
   account_number: string;
   type: UserPaymentAccountType;
+  statement_generation_date?: number | null;
   is_deleted?: boolean;
   created_at?: Date;
   updated_at?: Date;
@@ -24,6 +25,7 @@ export class UserPaymentAccount
   declare public bank_name: string;
   declare public account_number: string;
   declare public type: UserPaymentAccountType;
+  declare public statement_generation_date: number | null;
   declare public is_deleted: boolean;
   declare public readonly created_at: Date;
   declare public readonly updated_at: Date;
@@ -55,6 +57,10 @@ UserPaymentAccount.init(
     type: {
       type: DataTypes.ENUM('bank_account', 'credit_prepaid_card', 'debit_card'),
       allowNull: false,
+    },
+    statement_generation_date: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
     is_deleted: {
       type: DataTypes.BOOLEAN,

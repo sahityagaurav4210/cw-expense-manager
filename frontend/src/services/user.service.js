@@ -60,6 +60,11 @@ export const createUserPaymentAccountApi = async (data) => {
   return response.data;
 };
 
+export const updateUserPaymentAccountApi = async (id, data) => {
+  const response = await axiosInstance.put(`/user-payment-accounts/${id}`, data);
+  return response.data;
+};
+
 export const deleteUserPaymentAccountApi = async (id) => {
   const response = await axiosInstance.delete(`/user-payment-accounts/${id}`);
   return response.data;

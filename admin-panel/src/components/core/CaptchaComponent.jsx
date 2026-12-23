@@ -146,4 +146,4 @@ const CaptchaComponent = ({
   );
 };
 
-export default CaptchaComponent;
+export default React.memo(CaptchaComponent);

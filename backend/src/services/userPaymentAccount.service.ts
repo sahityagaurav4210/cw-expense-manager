@@ -15,6 +15,7 @@ const sanitizeAccount = (record: UserPaymentAccount) => {
     bank_name: record.bank_name,
     account_number: maskAccountNumber(plainNumber),
     type: record.type,
+    statement_generation_date: record.statement_generation_date ?? null,
     created_at: record.created_at,
   };
 };
@@ -35,6 +36,7 @@ export class UserPaymentAccountService {
       bank_name: string;
       account_number: string;
       type: UserPaymentAccountType;
+      statement_generation_date?: number | null;
       captchaText: string;
       captchaId?: string | number;
     }
@@ -54,10 +56,38 @@ export class UserPaymentAccountService {
       bank_name: data.bank_name.trim(),
       account_number: encryptedForDb,
       type: data.type,
+      statement_generation_date:
+        data.type === "credit_prepaid_card" ? data.statement_generation_date ?? null : null,
       is_deleted: false,
     });
 
     return sanitizeAccount(created);
+  }
+
+  public static async updateUserPaymentAccount(
+    userId: number,
+    accountId: number,
+    data: {
+      bank_name: string;
+      type: UserPaymentAccountType;
+      statement_generation_date?: number | null;
+    }
+  ) {
+    const account = await UserPaymentAccount.findOne({
+      where: { id: accountId, user_id: userId, is_deleted: false },
+    });
+    if (!account) {
+      throw new Error("Account or card not found.");
+    }
+
+    await account.update({
+      bank_name: data.bank_name.trim(),
+      type: data.type,
+      statement_generation_date:
+        data.type === "credit_prepaid_card" ? data.statement_generation_date ?? null : null,
+    });
+
+    return sanitizeAccount(account);
   }
 
   public static async deleteUserPaymentAccount(userId: number, id: number) {

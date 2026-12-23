@@ -37,6 +37,8 @@ import CaptchaComponent from '../../components/core/CaptchaComponent';
 import ConfirmationDialog from '../../components/core/ConfirmationDialog';
 import AddPaymentAccountDialog from '../../components/dialog/AddPaymentAccountDialog';
 import { useAddPaymentAccountDialog } from '../../hooks/dialogs/useAddPaymentAccountDialog';
+import EditPaymentAccountDialog from '../../components/dialog/EditPaymentAccountDialog';
+import { useEditPaymentAccountDialog } from '../../hooks/dialogs/useEditPaymentAccountDialog';
 import ActiveSessionsAccordion from '../../components/auth/ActiveSessionsAccordion';
 import PersonalDetailsAccordion from '../../components/profile/PersonalDetailsAccordion';
 import CorporateDetailsAccordion from '../../components/profile/CorporateDetailsAccordion';
@@ -102,6 +104,12 @@ const UserProfile = () => {
         setCards((prev) => [createdItem, ...prev]);
         setExpandedPanels((prev) => ({ ...prev, cards: true }));
       }
+    },
+  });
+
+  const editAccountDialog = useEditPaymentAccountDialog({
+    onSuccess: () => {
+      fetchUserPaymentAccounts();
     },
   });
 
@@ -399,16 +407,27 @@ const UserProfile = () => {
                         <ListItem
                           disableGutters
                           secondaryAction={
-                            <Tooltip title="Remove">
-                              <IconButton
-                                edge="end"
-                                size="small"
-                                color="error"
-                                onClick={() => requestDeleteAccountItem(item)}
-                              >
-                                <DeleteOutlineIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
+                            <Box display="flex" alignItems="center" gap={0.5}>
+                              <Tooltip title="Edit">
+                                <IconButton
+                                  size="small"
+                                  color="primary"
+                                  onClick={() => editAccountDialog.handleOpen(item)}
+                                >
+                                  <EditIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Remove">
+                                <IconButton
+                                  edge="end"
+                                  size="small"
+                                  color="error"
+                                  onClick={() => requestDeleteAccountItem(item)}
+                                >
+                                  <DeleteOutlineIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
                           }
                         >
                           <ListItemIcon sx={{ minWidth: 36 }}>
@@ -445,6 +464,18 @@ const UserProfile = () => {
           onChange={addAccountDialog.handleChange}
           onCaptchaIdChange={addAccountDialog.setCaptchaId}
           onSubmit={addAccountDialog.handleSubmit}
+        />
+      )}
+
+      {editAccountDialog.open && (
+        <EditPaymentAccountDialog
+          open={editAccountDialog.open}
+          formData={editAccountDialog.formData}
+          errors={editAccountDialog.errors}
+          submitting={editAccountDialog.submitting}
+          onClose={editAccountDialog.handleClose}
+          onChange={editAccountDialog.handleChange}
+          onSubmit={editAccountDialog.handleSubmit}
         />
       )}
 

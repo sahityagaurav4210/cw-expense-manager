@@ -10,6 +10,7 @@ const INITIAL_FORM_STATE = {
   bankName: '',
   accountNumber: '',
   type: 'bank_account',
+  statementGenerationDate: '',
   captchaText: '',
 };
 
@@ -115,6 +116,12 @@ export const useAddPaymentAccountDialog = ({ onSuccess } = {}) => {
       if (!formData.type) {
         validationErrors.type = 'Please select a type';
       }
+      if (formData.type === 'credit_prepaid_card') {
+        const day = parseInt(String(formData.statementGenerationDate || ''), 10);
+        if (Number.isNaN(day) || day < 1 || day > 31) {
+          validationErrors.statementGenerationDate = 'Please enter a valid day between 1 and 31';
+        }
+      }
       if (!captchaText) {
         validationErrors.captchaText = 'Please enter the CAPTCHA code';
       }
@@ -141,6 +148,10 @@ export const useAddPaymentAccountDialog = ({ onSuccess } = {}) => {
           bank_name: bankName,
           encrypted_account_number: encryptedAccountNumber,
           type: formData.type,
+          statement_generation_date:
+            formData.type === 'credit_prepaid_card'
+              ? parseInt(String(formData.statementGenerationDate), 10)
+              : null,
           captchaText,
           captchaId,
         });

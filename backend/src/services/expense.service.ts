@@ -85,22 +85,43 @@ export class ExpenseService {
       (data.is_cc_payment === true || data.is_cc_payment === 'true') &&
       paymentMode !== 'Credit Card';
 
+    let settledExpenseIds: number[] = [];
+    if (data.settled_expense_ids) {
+      try {
+        const rawIds =
+          typeof data.settled_expense_ids === 'string'
+            ? JSON.parse(data.settled_expense_ids)
+            : data.settled_expense_ids;
+        if (Array.isArray(rawIds)) {
+          settledExpenseIds = rawIds
+            .map((id) => parseInt(String(id), 10))
+            .filter((id) => !Number.isNaN(id) && id > 0);
+        }
+      } catch {
+        settledExpenseIds = [];
+      }
+    }
+
     let shouldSettlePendingDues = false;
     if (isCcPayment) {
-      const unsettledRows = await Expense.findAll({
-        where: {
-          user_id: userId,
-          payment_mode: 'Credit Card',
-          is_settled: false,
-        },
-        attributes: ['amount'],
-      });
-      const totalPendingDues = unsettledRows.reduce(
-        (sum, row) => sum + (parseFloat(row.amount as any) || 0),
-        0,
-      );
-      if (totalPendingDues > 0 && Math.abs(expenseAmount - totalPendingDues) < 0.01) {
+      if (settledExpenseIds.length > 0) {
         shouldSettlePendingDues = true;
+      } else {
+        const unsettledRows = await Expense.findAll({
+          where: {
+            user_id: userId,
+            payment_mode: 'Credit Card',
+            is_settled: false,
+          },
+          attributes: ['amount'],
+        });
+        const totalPendingDues = unsettledRows.reduce(
+          (sum, row) => sum + (parseFloat(row.amount as any) || 0),
+          0,
+        );
+        if (totalPendingDues > 0 && Math.abs(expenseAmount - totalPendingDues) < 0.01) {
+          shouldSettlePendingDues = true;
+        }
       }
     }
 
@@ -122,17 +143,15 @@ export class ExpenseService {
     });
 
     if (shouldSettlePendingDues) {
-      // Wipe out all pending credit card dues for this user when bill payment matches total dues
-      await Expense.update(
-        { is_settled: true },
-        {
-          where: {
-            user_id: userId,
-            payment_mode: 'Credit Card',
-            is_settled: false,
-          },
-        },
-      );
+      const whereClause: any = {
+        user_id: userId,
+        payment_mode: 'Credit Card',
+        is_settled: false,
+      };
+      if (settledExpenseIds.length > 0) {
+        whereClause.id = { [Op.in]: settledExpenseIds };
+      }
+      await Expense.update({ is_settled: true }, { where: whereClause });
     }
 
     return expense;

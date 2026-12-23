@@ -28,6 +28,8 @@ import FieldInfoTooltip from '../core/FieldInfoTooltip';
 import useAppCss from '../../hooks/useAppCss';
 import Notes from '../core/Notes';
 import { CREATE_EXPENSE_TOOLTIPS } from '../../app/tooltips/createExpenseDialog';
+import SelectCreditCardDuesDialog from './SelectCreditCardDuesDialog';
+import { useSelectCreditCardDuesDialog } from '../../hooks/useSelectCreditCardDuesDialog';
 
 const PAYMENT_MODES = ['Cash', 'UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Bank Transfer'];
 
@@ -58,6 +60,7 @@ const CreateExpenseDialog = ({
 }) => {
   const theme = useTheme();
   const navigate = useNavigate();
+  const selectDuesDialog = useSelectCreditCardDuesDialog();
   const targetDate = formData.expense_date || dayjs().format('YYYY-MM-DD');
   const hasBudgetForDate = useMemo(
     () =>
@@ -305,10 +308,27 @@ const CreateExpenseDialog = ({
             )}
 
             {formData.is_cc_payment && formData.payment_mode !== 'Credit Card' && (
-              <Alert severity="success" sx={{ borderRadius: 2 }}>
+              <Alert
+                severity="success"
+                sx={{ borderRadius: 2 }}
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    variant="outlined"
+                    onClick={() => selectDuesDialog.handleOpen(formData.settled_expense_ids || [])}
+                    sx={{ textTransform: 'none', fontWeight: 700, whiteSpace: 'nowrap' }}
+                  >
+                    {formData.settled_expense_ids?.length > 0
+                      ? `${formData.settled_expense_ids.length} Selected`
+                      : 'Select Dues'}
+                  </Button>
+                }
+              >
                 <Typography variant="caption" display="block">
-                  <strong>Bill Settlement:</strong> This expense will deduct from your active budget and clear all unsettled
-                  Credit Card dues if the expense amount equals your total pending Credit Card dues.
+                  {formData.settled_expense_ids?.length > 0
+                    ? `${formData.settled_expense_ids.length} credit card expense(s) selected for settlement.`
+                    : 'Click "Select Dues" to choose specific credit card expenses to settle (partial or full).'}
                 </Typography>
               </Alert>
             )}
@@ -487,6 +507,25 @@ const CreateExpenseDialog = ({
           </Button>
         </DialogActions>
       </Box>
+
+      <SelectCreditCardDuesDialog
+        open={selectDuesDialog.open}
+        dues={selectDuesDialog.dues}
+        loading={selectDuesDialog.loading}
+        selectedIds={selectDuesDialog.selectedIds}
+        selectedTotal={selectDuesDialog.selectedTotal}
+        onToggle={selectDuesDialog.handleToggle}
+        onSelectAll={selectDuesDialog.handleSelectAll}
+        onClearAll={selectDuesDialog.handleClearAll}
+        onClose={selectDuesDialog.handleClose}
+        onConfirm={(ids, total) => {
+          handleChange('settled_expense_ids')({ target: { value: ids } });
+          if (total > 0) {
+            handleChange('amount')({ target: { value: String(total.toFixed(2)) } });
+          }
+          selectDuesDialog.handleClose();
+        }}
+      />
     </Dialog>
   );
 };

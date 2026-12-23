@@ -19,6 +19,7 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest, availableB
     payment_account_id: '',
     transaction_ref_no: '',
     is_cc_payment: false,
+    settled_expense_ids: [],
     captchaText: '',
   });
   const [billFile, setBillFile] = useState(null);
@@ -166,6 +167,9 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest, availableB
       payload.append('transaction_ref_no', formData.transaction_ref_no.trim());
     }
     payload.append('is_cc_payment', formData.is_cc_payment ? 'true' : 'false');
+    if (formData.is_cc_payment && Array.isArray(formData.settled_expense_ids) && formData.settled_expense_ids.length > 0) {
+      payload.append('settled_expense_ids', JSON.stringify(formData.settled_expense_ids));
+    }
     payload.append('captchaText', formData.captchaText);
     if (captchaId) {
       payload.append('captchaId', captchaId);

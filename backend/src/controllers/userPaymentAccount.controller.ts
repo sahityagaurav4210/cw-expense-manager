@@ -68,10 +68,23 @@ export class UserPaymentAccountController {
         debit_card: "Debit card added successfully.",
       };
 
+      let statementGenDate: number | null = null;
+      if (value.type === "credit_prepaid_card") {
+        const parsedDay = parseInt(String(req.body.statement_generation_date ?? ""), 10);
+        if (Number.isNaN(parsedDay) || parsedDay < 1 || parsedDay > 31) {
+          return res.status(400).json({
+            status: "error",
+            message: "Statement generation date (1-31) is required for credit cards.",
+          });
+        }
+        statementGenDate = parsedDay;
+      }
+
       const created = await UserPaymentAccountService.createUserPaymentAccount(userId, {
         bank_name: value.bank_name,
         account_number: decryptedNumber,
         type: value.type,
+        statement_generation_date: statementGenDate,
         captchaText: value.captchaText,
         captchaId: value.captchaId,
       });
@@ -80,6 +93,54 @@ export class UserPaymentAccountController {
         status: "success",
         message: messageMap[value.type] || "Added successfully.",
         data: created,
+      });
+    } catch (err) {
+      return res.status(400).json({ status: "error", message: (err as Error).message });
+    }
+  }
+
+  public static async update(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ status: "error", message: "Unauthorized." });
+      }
+
+      const accountId = parseInt(req.params.id, 10);
+      if (Number.isNaN(accountId) || accountId <= 0) {
+        return res.status(400).json({ status: "error", message: "Invalid account ID." });
+      }
+
+      const { bank_name, type, statement_generation_date } = req.body || {};
+      if (!bank_name || !String(bank_name).trim()) {
+        return res.status(400).json({ status: "error", message: "Bank name is required." });
+      }
+      if (!["bank_account", "credit_prepaid_card", "debit_card"].includes(type)) {
+        return res.status(400).json({ status: "error", message: "Invalid account type." });
+      }
+
+      let statementGenDate: number | null = null;
+      if (type === "credit_prepaid_card") {
+        const parsedDay = parseInt(String(statement_generation_date ?? ""), 10);
+        if (Number.isNaN(parsedDay) || parsedDay < 1 || parsedDay > 31) {
+          return res.status(400).json({
+            status: "error",
+            message: "Statement generation date (1-31) is required for credit cards.",
+          });
+        }
+        statementGenDate = parsedDay;
+      }
+
+      const updated = await UserPaymentAccountService.updateUserPaymentAccount(userId, accountId, {
+        bank_name: String(bank_name).trim(),
+        type,
+        statement_generation_date: statementGenDate,
+      });
+
+      return res.status(200).json({
+        status: "success",
+        message: "Account / Card updated successfully.",
+        data: updated,
       });
     } catch (err) {
       return res.status(400).json({ status: "error", message: (err as Error).message });

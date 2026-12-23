@@ -116,6 +116,24 @@ const AddPaymentAccountDialog = ({
               sx={RequiredFieldCss}
             />
 
+            {formData.type === 'credit_prepaid_card' && (
+              <TextField
+                label="Statement Generation Date (Day of Month)"
+                type="number"
+                placeholder="Enter day (1 to 31)"
+                value={formData.statementGenerationDate || ''}
+                onChange={onChange('statementGenerationDate')}
+                error={Boolean(errors.statementGenerationDate)}
+                helperText={errors.statementGenerationDate || 'Day of month when your credit card statement is generated (1-31)'}
+                fullWidth
+                required
+                disabled={submitting}
+                size="small"
+                inputProps={{ min: 1, max: 31, inputMode: 'numeric' }}
+                sx={RequiredFieldCss}
+              />
+            )}
+
             <CaptchaComponent
               value={formData.captchaText}
               onChange={onChange('captchaText')}
