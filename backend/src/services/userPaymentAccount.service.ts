@@ -1,4 +1,5 @@
 import { UserPaymentAccount, UserPaymentAccountType } from "../db/models/UserPaymentAccount";
+import { sequelize } from "../config/database.config";
 import { CaptchaValidationService } from "./captchaValidation.service";
 import { PaymentCryptoService } from "./paymentCrypto.service";
 
@@ -21,7 +22,22 @@ const sanitizeAccount = (record: UserPaymentAccount) => {
 };
 
 export class UserPaymentAccountService {
+  private static columnEnsured = false;
+
+  private static async ensureStatementGenerationDateColumn(): Promise<void> {
+    if (this.columnEnsured) return;
+    try {
+      await sequelize.query(
+        "ALTER TABLE public.user_payment_accounts ADD COLUMN IF NOT EXISTS statement_generation_date INTEGER NULL;"
+      );
+      this.columnEnsured = true;
+    } catch {
+      // ignore if already exists or handled elsewhere
+    }
+  }
+
   public static async getUserPaymentAccounts(userId: number) {
+    await this.ensureStatementGenerationDateColumn();
     const accounts = await UserPaymentAccount.findAll({
       where: { user_id: userId, is_deleted: false },
       order: [["id", "DESC"]],
@@ -41,6 +57,7 @@ export class UserPaymentAccountService {
       captchaId?: string | number;
     }
   ) {
+    await this.ensureStatementGenerationDateColumn();
     const isCaptchaValid = await CaptchaValidationService.validate(
       data.captchaText,
       data.captchaId || "default"
@@ -73,6 +90,7 @@ export class UserPaymentAccountService {
       statement_generation_date?: number | null;
     }
   ) {
+    await this.ensureStatementGenerationDateColumn();
     const account = await UserPaymentAccount.findOne({
       where: { id: accountId, user_id: userId, is_deleted: false },
     });

@@ -162,8 +162,13 @@ const CreateExpenseDialog = ({
               onChange={handleChange('amount')}
               onKeyDown={handleKeyDownNumber}
               error={Boolean(errors.amount)}
-              helperText={errors.amount || 'Numbers only, no scientific notation'}
+              helperText={
+                formData.is_cc_payment && formData.payment_mode !== 'Credit Card'
+                  ? errors.amount || 'Auto-filled from selected Credit Card dues (manual entry disabled)'
+                  : errors.amount || 'Numbers only, no scientific notation'
+              }
               InputProps={{
+                readOnly: Boolean(formData.is_cc_payment && formData.payment_mode !== 'Credit Card'),
                 endAdornment: (
                   <InputAdornment position="end">
                     <FieldInfoTooltip title={CREATE_EXPENSE_TOOLTIPS.amount} />
@@ -328,7 +333,7 @@ const CreateExpenseDialog = ({
                 <Typography variant="caption" display="block">
                   {formData.settled_expense_ids?.length > 0
                     ? `${formData.settled_expense_ids.length} credit card expense(s) selected for settlement.`
-                    : 'Click "Select Dues" to choose specific credit card expenses to settle (partial or full).'}
+                    : 'Click "Select Dues" to choose specific credit card expenses to settle.'}
                 </Typography>
               </Alert>
             )}

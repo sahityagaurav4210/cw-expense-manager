@@ -116,6 +116,14 @@ export const useCreateExpenseDialog = ({ onSuccess, onConfirmRequest, availableB
       showAlert('Please wait for the bill file upload to complete processing.', 'warning');
       return;
     }
+    if (
+      formData.is_cc_payment &&
+      formData.payment_mode !== 'Credit Card' &&
+      (!Array.isArray(formData.settled_expense_ids) || formData.settled_expense_ids.length === 0)
+    ) {
+      showAlert('Please select at least one Credit Card due to settle.', 'error');
+      return;
+    }
 
     const schema = editingExpense ? editExpenseZodSchema : expenseZodSchema;
     const result = schema.safeParse(formData);
